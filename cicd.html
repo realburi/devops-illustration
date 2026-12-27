@@ -25,24 +25,30 @@
   </nav>
 </header>
 <main class="wrap">
-<h1>CI/CD</h1>
-  <p class="intro">Every change goes through the same steps, and each step must pass before the next one starts. Push a good change, then break the tests and push again.</p>
+  <h1>CI/CD</h1>
+  <p class="intro">Every change goes through the same steps, and each step must pass before the next one starts. Choose what goes wrong, push the change, and see how far it gets.</p>
   <div class="controls">
+    <label>What goes wrong
+      <select id="fault">
+        <option value="">Nothing</option>
+        <option value="Build">The build fails</option>
+        <option value="Test">A test fails</option>
+        <option value="hidden">A bug the tests miss</option>
+      </select></label>
+    <label><input type="checkbox" id="ask"> Ask me before production</label>
     <button class="main" id="push">Push a change</button>
-    <label><input type="checkbox" id="broken"> This change breaks a test</label>
   </div>
   <section class="panel"><h2 id="title">Pipeline</h2>
     <ol class="stages" id="stages"></ol>
-    <p class="soft" id="status" role="status" style="margin-top:1rem">Waiting for a change.</p></section>
+    <p id="status" role="status" style="margin-top:1rem;min-height:1.6em">Waiting for a change.</p>
+    <div class="actions" id="approval" hidden><button class="main" id="approve">Approve</button><button id="reject">Reject</button></div></section>
   <h2 style="margin-top:2rem">What’s running where</h2>
-  <div class="envs">
-    <div class="panel"><h3>Development</h3><div class="version" id="dev">v1</div></div>
-    <div class="panel"><h3>Staging</h3><div class="version" id="staging">v1</div></div>
-    <div class="panel"><h3>Production</h3><div class="version" id="prod">v1</div></div>
-  </div>
+  <div class="envs" id="envs"></div>
+  <div class="controls" style="margin-top:1.25rem"><button id="rollback" disabled>Roll back production</button></div>
   <section class="lesson"><h2>What to notice</h2>
-    <p>When a test fails, the later steps never run, so visitors stay on the last good version. The same build moves from development to staging to production. It isn’t rebuilt on the way, so what you tested is what you ship.</p>
-    <p>Many teams also ask a person to approve the last step. With approval it’s called continuous delivery. Without it, continuous deployment.</p></section>
+    <p>When a step fails, the later ones never run, so visitors stay on the last good version. The same build moves from development to staging to production. It isn’t rebuilt on the way, so what you tested is what you ship.</p>
+    <p>Tests catch only what someone thought to test. When a bug gets through, rolling back is quick, because the previous version is already built. You can also push a fix, but that has to go through every step first.</p>
+    <p>With a person approving the last step, it’s called continuous delivery. Without one, continuous deployment.</p></section>
   <nav class="next" aria-label="Previous and next topic"><a href="containers.html">← Containers</a><a href="kubernetes.html">Next: Kubernetes →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
@@ -55,13 +61,22 @@ const stages = [
   { name: 'Staging', busy: 'Deploying to staging, a copy of production.', env: 'staging' },
   { name: 'Production', busy: 'Deploying to production, where visitors are.', env: 'prod' },
 ]
-let version = 1
+const first = { name: 'v1', bug: false }
+const envs = { dev: first, staging: first, prod: first }
+const boxes = {}
+let lastGood = first // The last version that worked in production.
+let latest = 1
 
 for (const stage of stages) {
   stage.node = el('li', 'node')
   stage.label = el('span', 'state', 'Waiting')
   stage.node.append(el('strong', '', stage.name), stage.label)
   $('#stages').append(stage.node)
+  if (!stage.env) continue
+  const box = { node: el('div', 'node'), version: el('div', 'version'), state: el('div', 'state') }
+  box.node.append(el('strong', '', stage.name), box.version, box.state)
+  boxes[stage.env] = box
+  $('#envs').append(box.node)
 }
 
 function show(stage, state, text) {
@@ -69,29 +84,93 @@ function show(stage, state, text) {
   stage.label.textContent = text
 }
 
-async function push() {
-  const broken = $('#broken').checked
-  $('#push').disabled = $('#broken').disabled = true
-  version++
-  $('#title').textContent = `Pipeline for v${version}`
-  stages.forEach((stage) => show(stage, '', 'Waiting'))
-  let failed = false
-  for (const stage of stages) {
-    if (failed) { show(stage, '', 'Skipped'); continue }
-    show(stage, 'run', 'Running…')
-    $('#status').textContent = stage.busy
-    await sleep(1200)
-    failed = broken && stage.name === 'Test'
-    show(stage, failed ? 'bad' : 'ok', failed ? 'Failed' : 'Passed')
-    if (stage.env) $('#' + stage.env).textContent = `v${version}`
+function drawEnvs() {
+  for (const [env, box] of Object.entries(boxes)) {
+    // Only real visitors run into the bug, so it stays unnoticed before production.
+    const failing = env === 'prod' && envs[env].bug
+    box.node.className = 'node ' + (failing ? 'bad' : 'ok')
+    box.version.textContent = envs[env].name
+    box.state.textContent = failing ? 'Visitors see errors' : 'Working'
   }
-  $('#status').textContent = failed
-    ? `A test failed, so v${version} was stopped. Production is still on ${$('#prod').textContent}.`
-    : `v${version} is live.`
-  $('#push').disabled = $('#broken').disabled = false
+}
+
+function lock(busy) {
+  for (const id of ['push', 'fault', 'ask']) $('#' + id).disabled = busy
+  $('#rollback').disabled = busy || !envs.prod.bug
+}
+
+const say = (text) => { $('#status').textContent = text }
+
+function deploy(env, version) {
+  envs[env] = version
+  if (env === 'prod' && !version.bug) lastGood = version
+  drawEnvs()
+}
+
+/** Waits for a click on Approve or Reject. */
+function approval() {
+  $('#approval').hidden = false
+  $('#approve').focus()
+  return new Promise((resolve) => {
+    const answer = (value) => { $('#approval').hidden = true; resolve(value) }
+    $('#approve').onclick = () => answer(true)
+    $('#reject').onclick = () => answer(false)
+  })
+}
+
+async function push() {
+  const fault = $('#fault').value
+  const version = { name: `v${++latest}`, bug: fault === 'hidden' }
+  lock(true)
+  $('#title').textContent = `Pipeline for ${version.name}`
+  stages.forEach((stage) => show(stage, '', 'Waiting'))
+  let stopped = ''
+  for (const stage of stages) {
+    if (stopped) { show(stage, '', 'Skipped'); continue }
+    if (stage.env === 'prod' && $('#ask').checked) {
+      show(stage, 'run', 'Needs approval')
+      say(`${version.name} works in staging. Should it go to production?`)
+      if (!await approval()) {
+        stopped = `You rejected ${version.name}.`
+        show(stage, 'bad', 'Rejected')
+        continue
+      }
+    }
+    show(stage, 'run', 'Running…')
+    say(stage.busy)
+    await sleep(1100)
+    if (fault === stage.name) {
+      stopped = fault === 'Build' ? `${version.name} couldn’t be built.` : `A test failed, so ${version.name} was stopped.`
+      show(stage, 'bad', 'Failed')
+      continue
+    }
+    show(stage, 'ok', 'Passed')
+    if (stage.env) deploy(stage.env, version)
+  }
+  if (stopped) say(`${stopped} Production is still on ${envs.prod.name}.`)
+  else if (version.bug) say(`Every step passed, but visitors get errors in ${version.name}. Roll back, or push a fix.`)
+  else say(`${version.name} is live.`)
+  lock(false)
+}
+
+async function rollback() {
+  const bad = envs.prod.name
+  lock(true)
+  $('#title').textContent = `Rolling back to ${lastGood.name}`
+  stages.forEach((stage) => show(stage, '', 'Not needed'))
+  const production = stages.at(-1)
+  show(production, 'run', 'Running…')
+  say(`${lastGood.name} is already built and tested, so it can go straight to production.`)
+  await sleep(1400)
+  deploy('prod', lastGood)
+  show(production, 'ok', 'Passed')
+  say(`Production is back on ${lastGood.name}. Now ${bad} can be fixed without a rush.`)
+  lock(false)
 }
 
 $('#push').addEventListener('click', push)
+$('#rollback').addEventListener('click', rollback)
+drawEnvs()
 </script>
 </body>
 </html>

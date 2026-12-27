@@ -26,7 +26,7 @@
 </header>
 <main class="wrap">
 <h1>Monitoring</h1>
-  <p class="intro">These charts watch one website. Cause a problem, see which numbers move, and wait for the alert. Different problems leave different traces.</p>
+  <p class="intro">These charts watch one website. Cause a problem, see which numbers move, and wait for the alert. Then look in the logs for the cause.</p>
   <div class="controls">
     <button id="spike" aria-pressed="false">Traffic spike</button>
     <button id="deploy" aria-pressed="false">Bad release</button>
@@ -34,9 +34,13 @@
     <button id="pause">Pause</button>
   </div>
   <div class="charts" id="charts"></div>
-  <pre class="console short" id="console" role="log" aria-label="Alerts" tabindex="0"></pre>
+  <div class="two" style="margin-top:1.5rem">
+    <section><h2>Alerts</h2><pre class="console short" id="console" role="log" aria-label="Alerts" tabindex="0"></pre></section>
+    <section><h2>Website logs</h2><pre class="console short" id="logs" aria-label="Website logs" tabindex="0"></pre></section>
+  </div>
   <section class="lesson"><h2>What to notice</h2>
     <p>A traffic spike raises the processor load first, then everything gets slower. A bad release causes errors while the load looks normal. Stopped workers slow nothing down at first, but unfinished jobs pile up.</p>
+    <p>The alert tells you what is wrong, and the logs often tell you why. During a bad release they even name the line of code.</p>
     <p>An alert fires only after three bad readings in a row, so one odd moment doesn’t wake anyone up. The dashed line is the limit.</p></section>
   <nav class="next" aria-label="Previous and next topic"><a href="load-balancer.html">← Load balancing</a><a href="index.html">All topics →</a></nav>
 </main>
@@ -53,6 +57,9 @@ const charts = [
 const problems = { spike: 'Traffic spike', deploy: 'Bad release', workers: 'Workers stopped' }
 const on = { spike: false, deploy: false, workers: false }
 const out = $('#console')
+const logs = $('#logs')
+const pages = ['/', '/products', '/products/12', '/cart', '/about']
+let job = 1840
 let traffic = 120
 let queue = 0
 let seconds = 0
@@ -89,6 +96,23 @@ function measure() {
   return { cpu, latency, errors, queue }
 }
 
+function write(text, className) {
+  log(logs, `${clock()}  ${text}`, className)
+  while (logs.children.length > 150) logs.firstChild.remove()
+}
+
+/** What the website itself reports each second. Only a sample of the requests. */
+function writeLogs({ cpu, latency }) {
+  const page = pages[Math.floor(Math.random() * pages.length)]
+  write(`GET ${page} 200 ${Math.round(latency)} ms`, 'soft')
+  if (cpu > 90) write('WARN  Too busy, new requests have to wait', 'run')
+  if (on.deploy) {
+    write('POST /checkout 500', 'bad')
+    write('ERROR checkout.js:42 price is undefined', 'bad')
+  }
+  if (on.workers && seconds % 3 === 0) write(`WARN  Nobody picked up job ${job += 7}`, 'run')
+}
+
 function tick(draw = true) {
   const now = measure()
   for (const chart of charts) {
@@ -106,13 +130,17 @@ function tick(draw = true) {
     chart.rule.textContent = firing ? `Alert: above ${chart.limit}${chart.unit}` : `Alerts above ${chart.limit}${chart.unit}`
     chart.line.setAttribute('points', chart.data.map((v, i) => `${i},${100 - Math.min(1, v / chart.max) * 98}`).join(' '))
   }
-  if (draw) seconds++
+  if (!draw) return
+  writeLogs(now)
+  seconds++
 }
 
 for (const key of Object.keys(problems)) {
   $('#' + key).addEventListener('click', () => {
     on[key] = !on[key]
     $('#' + key).setAttribute('aria-pressed', on[key])
+    if (key === 'deploy') write(`INFO  Started version ${on.deploy ? '2.4.0' : '2.3.9'}`)
+    if (key === 'workers') write(`INFO  Workers ${on.workers ? 'stopped' : 'started'}`)
     log(out, `${clock()}  You    ${problems[key]}: ${on[key] ? 'started' : 'fixed'}`, 'soft')
   })
 }

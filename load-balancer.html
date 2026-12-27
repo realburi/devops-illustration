@@ -42,15 +42,18 @@
   <p id="about" class="soft" style="min-height:3.2em"></p>
   <div class="lb"><div class="box">Load balancer</div><div class="lanes" id="lanes"></div></div>
   <p class="soft small" style="margin-top:1rem">Each circle is a request, and its letter is the visitor who sent it. <span id="lost"></span></p>
+  <h2 style="margin-top:2.5rem">Average wait per method</h2>
+  <p class="soft">Try each method for a few seconds to compare them. This starts over when you change the speed or the servers.</p>
+  <dl class="compare" id="compare"></dl>
   <section class="lesson"><h2>What to notice</h2>
-    <p>With round robin, requests pile up on the slow server because it gets as many as the fast one. Least connections evens that out. With IP hash, the same letter always goes to the same server, until one goes down.</p>
-    <p>Real load balancers find broken servers with health checks: they ask each server every few seconds whether it’s fine. Here it’s noticed right away.</p></section>
+    <p>With round robin, requests pile up on the slow server because it gets as many as the fast one. Least connections evens that out. With IP hash, the same letter always goes to the same server. When one goes down, the letters are divided again, so even some visitors of a healthy server move.</p>
+    <p>A load balancer finds broken servers with health checks: it asks each one every few seconds whether it’s fine. Until it notices, requests to a dead server are lost. With least connections that gets worse, because a dead server never looks busy.</p></section>
   <nav class="next" aria-label="Previous and next topic"><a href="dns.html">← DNS and HTTPS</a><a href="monitoring.html">Next: Monitoring →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
 <script>
-const servers = [400, 900, 2000].map((speed, i) => ({ name: `Server ${i + 1}`, speed, up: true, active: [], served: 0, average: speed }))
+const servers = [400, 900, 2000].map((speed, i) => ({ name: `Server ${i + 1}`, speed, up: true, trusted: true, active: [], served: 0, average: speed }))
 // Example visitors. The addresses are reserved for documentation.
 const visitors = 'ABCDEF'.split('').map((letter, i) => ({ letter, ip: `203.0.113.${10 + i * 7}` }))
 const about = {
@@ -63,11 +66,13 @@ const about = {
 let turn = -1
 let lost = 0
 let timer = null
+const CHECK = 3000 // Time until a health check notices a change.
+const waits = {} // Method → total wait and number of answers.
 
 const lowest = (list, score) => list.reduce((best, s) => (score(s) < score(best) ? s : best))
 const methods = {
   roundRobin() {
-    do turn = (turn + 1) % servers.length; while (!servers[turn].up)
+    do turn = (turn + 1) % servers.length; while (!servers[turn].trusted)
     return servers[turn]
   },
   leastConnections: (up) => lowest(up, (s) => s.active.length),
@@ -89,6 +94,9 @@ for (const server of servers) {
   server.button.addEventListener('click', () => {
     server.up = !server.up
     if (!server.up) { lost += server.active.length; server.active = [] }
+    clearTimeout(server.check)
+    server.check = setTimeout(() => { server.trusted = server.up; resetWaits(); draw() }, CHECK)
+    resetWaits()
     draw()
   })
   row.append(el('strong', '', server.name), server.button)
@@ -107,31 +115,67 @@ function draw() {
     s.busy.replaceChildren(...s.active.map((r) => el('span', 'request', r.letter)))
     s.stats.textContent = s.up
       ? `${s.served} answered, about ${(s.average / 1000).toFixed(1)} s each`
-      : 'Down, gets no requests'
+      : s.trusted ? 'Down, but not noticed yet' : 'Down, gets no requests'
+    if (s.up && !s.trusted) s.stats.textContent = 'Back, waiting for a health check'
   }
   $('#lost').textContent = lost ? `${lost} lost so far.` : ''
+  drawWaits()
 }
 
 function send() {
-  const up = servers.filter((s) => s.up)
-  if (!up.length) { lost++; return draw() }
+  const trusted = servers.filter((s) => s.trusted)
+  if (!trusted.length) { lost++; return draw() }
   const visitor = visitors[Math.floor(Math.random() * visitors.length)]
-  const server = methods[$('#method').value](up, visitor)
+  const method = $('#method').value
+  const server = methods[method](trusted, visitor)
   const request = { letter: visitor.letter, size: 1 + Math.random() * 4 }
   // Counted from the moment it is sent, so a burst does not all pick the same server.
   server.active.push(request)
   const dot = el('span', 'request', visitor.letter)
   server.wire.append(dot)
   setTimeout(() => dot.remove(), 500)
-  const time = server.speed * (0.7 + Math.random() * 0.6)
+  // A busy server gets a little slower with every extra request.
+  const time = server.speed * (0.7 + Math.random() * 0.6) * (1 + 0.05 * (server.active.length - 1))
+  const round = waits.round
+  setTimeout(() => {
+    if (server.up || !server.active.includes(request)) return
+    server.active = server.active.filter((r) => r !== request) // Nobody there to answer.
+    lost++
+    draw()
+  }, 500)
   setTimeout(() => {
     if (!server.active.includes(request)) return // Lost when the server went down.
     server.active = server.active.filter((r) => r !== request)
     server.served++
     server.average = server.average * 0.8 + time * 0.2
+    if (round === waits.round) { waits[method].total += time; waits[method].count++ }
     draw()
   }, 500 + time)
   draw()
+}
+
+function resetWaits() {
+  waits.round = (waits.round || 0) + 1 // Requests from before the change no longer count.
+  for (const option of $('#method').options) waits[option.value] = { total: 0, count: 0 }
+}
+
+function drawWaits() {
+  const average = (m) => (waits[m].count >= 10 ? waits[m].total / waits[m].count / 1000 : 0)
+  const all = [...$('#method').options].map((o) => o.value)
+  const longest = Math.max(...all.map(average), 0.1)
+  all.forEach((m, i) => {
+    const row = $('#compare').children[i]
+    row.querySelector('.bar').style.width = `${(average(m) / longest) * 100}%`
+    row.querySelector('.time').textContent = average(m) ? `${average(m).toFixed(1)} s` : waits[m].count ? 'Measuring…' : 'Not tried yet'
+  })
+}
+
+for (const option of $('#method').options) {
+  const row = el('div')
+  const track = el('dd', 'track')
+  track.append(el('span', 'bar'))
+  row.append(el('dt', '', option.text), track, el('dd', 'time'))
+  $('#compare').append(row)
 }
 
 function start() {
@@ -148,10 +192,13 @@ $('#toggle').addEventListener('click', () => {
 })
 $('#rate').addEventListener('input', () => {
   $('#rateValue').textContent = $('#rate').value
+  resetWaits()
+  drawWaits()
   if (timer) start()
 })
 $('#method').addEventListener('change', () => { $('#about').textContent = about[$('#method').value] })
 $('#about').textContent = about.roundRobin
+resetWaits()
 draw()
 start()
 </script>

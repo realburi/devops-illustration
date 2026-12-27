@@ -73,7 +73,7 @@ const steps = ['Look up the name', 'Connect', 'Check the certificate', 'Load the
   return step
 })
 const you = { saved: null }
-const visitors = Array.from({ length: 5 }, (_, i) => {
+const visitors = Array.from({ length: 4 }, (_, i) => {
   const visitor = { name: `Visitor ${i + 1}`, saved: null, node: el('div', 'node'), place: el('div', 'state'), time: el('div', 'small') }
   visitor.node.append(el('strong', '', visitor.name), visitor.place, visitor.time)
   $('#visitors').append(visitor.node)

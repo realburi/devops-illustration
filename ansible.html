@@ -46,7 +46,12 @@
   <section style="margin-top:2.5rem"><h2>Words you’ll meet</h2>
   <dl class="terms">
     <div><dt>Playbook</dt><dd>A YAML file with one or more plays. It is what you run.</dd></div>
-    <div><dt>Play</dt><dd>Connects a group of servers to a list of tasks.</dd></div>
+    <div><dt>Inventory</dt><dd>The list of servers, sorted into groups.</dd><dd><pre tabindex="0">[web]
+web1.example.com
+web2.example.com
+
+[db]
+db1.example.com</pre></dd></div>
     <div><dt>Task</dt><dd>One action, such as installing a package. Tasks run in order.</dd><dd><pre tabindex="0">- name: Install nginx
   ansible.builtin.package:
     name: nginx
@@ -56,20 +61,18 @@
     path: /srv/site
     state: directory
     mode: "0755"</pre></dd></div>
-    <div><dt>Inventory</dt><dd>The list of servers, sorted into groups.</dd><dd><pre tabindex="0">[web]
-web1.example.com
-web2.example.com
-
-[db]
-db1.example.com</pre></dd></div>
-    <div><dt>Ad-hoc command</dt><dd>A single task run from the command line, without a playbook.</dd><dd><pre tabindex="0">ansible web -m ansible.builtin.ping</pre></dd></div>
-    <div><dt>Handler</dt><dd>A task that runs only when another task changed something, like reloading nginx after a new config.</dd></div>
-    <div><dt>Variable</dt><dd>A named value you can reuse, and set differently per server or group.</dd></div>
     <div><dt>Template</dt><dd>A file with variables in it. Ansible fills them in for each server, using Jinja2.</dd></div>
+    <div><dt>Handler</dt><dd>A task that runs only when another task changed something, like reloading nginx after a new config.</dd></div>
+  </dl>
+  <details><summary>Six more, for later</summary>
+  <dl class="terms">
+    <div><dt>Play</dt><dd>Connects a group of servers to a list of tasks.</dd></div>
+    <div><dt>Ad-hoc command</dt><dd>A single task run from the command line, without a playbook.</dd><dd><pre tabindex="0">ansible web -m ansible.builtin.ping</pre></dd></div>
+    <div><dt>Variable</dt><dd>A named value you can reuse, and set differently per server or group.</dd></div>
     <div><dt>Facts</dt><dd>What Ansible finds out about each server first, such as its IP address and operating system.</dd></div>
     <div><dt>Role</dt><dd>A reusable folder of tasks, templates, files and handlers.</dd></div>
     <div><dt>Vault</dt><dd>Encrypts passwords and keys, so they can be stored next to your playbooks.</dd></div>
-  </dl></section>
+  </dl></details></section>
   <nav class="next" aria-label="Previous and next topic"><a href="iac.html">← Infrastructure as Code</a><a href="containers.html">Next: Containers →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
