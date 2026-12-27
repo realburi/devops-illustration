@@ -10,7 +10,9 @@ Small interactive simulations of how software gets from code to running servers.
 | --- | --- |
 | [Infrastructure as Code](https://realburi.github.io/devops-illustration/iac.html) | Pick resources, apply, and see only the difference change |
 | [Ansible](https://realburi.github.io/devops-illustration/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
+| [Containers](https://realburi.github.io/devops-illustration/containers.html) | Build an image, edit something, and see which layers are reused |
 | [CI/CD](https://realburi.github.io/devops-illustration/cicd.html) | Push a broken change and see it stopped before production |
+| [Kubernetes](https://realburi.github.io/devops-illustration/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version |
 | [Load balancing](https://realburi.github.io/devops-illustration/load-balancer.html) | Compare five methods and take a server down |
 | [Monitoring](https://realburi.github.io/devops-illustration/monitoring.html) | Cause a problem and find out which alert fires |
 

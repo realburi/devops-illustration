@@ -124,6 +124,31 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .chart.firing .value, .chart.firing .rule { color: var(--bad); }
 .chart.firing polyline { stroke: var(--bad); }
 
+/* Containers */
+.check { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; }
+.layers { display: grid; gap: .5rem; list-style: none; }
+.layers .node { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.layers .state { font-size: .9375rem; }
+.node.built { border: 2px solid var(--run); }
+.built > .state { color: var(--run); }
+.boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.actions button { min-height: 40px; padding: 0 .75rem; font-size: .875rem; }
+
+/* Kubernetes */
+.machines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.machine .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.machine h2 { font-size: 1.0625rem; }
+.machine button:not(.pod) { min-height: 40px; padding: 0 .75rem; font-size: .875rem; }
+.machine.off { background: none; border-style: dashed; }
+.pods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; align-content: start; min-height: 13rem; }
+.pods.queue { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); min-height: 0; margin-top: 1rem; }
+.pods.queue:empty { display: none; }
+.pod { min-height: 6.1rem; text-align: left; font-weight: 400; background: none; }
+.pod .id { display: block; font-family: var(--mono); font-size: .8125rem; }
+.pod:disabled { opacity: .6; }
+.pod.node:hover:not(:disabled) { border-color: var(--bad); }
+
 /* Glossary */
 .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; margin-top: 1rem; }
 .terms > div { padding-block: 1rem; border-top: 1px solid var(--line); }
@@ -134,6 +159,9 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 @media (max-width: 760px) {
   header .wrap { gap: 0 1.1rem; padding-block: .4rem; }
   header .home { width: 100%; padding-bottom: .25rem; }
+  header a:not(.home) { padding-block: .5rem; }
+  .machines { grid-template-columns: minmax(0, 1fr); }
+  .pods { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); min-height: 6.1rem; }
   .two, .charts, .terms { grid-template-columns: minmax(0, 1fr); }
   .stages { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .stages li:not(:last-child)::after { left: 50%; top: 100%; width: 2px; height: 1rem; }

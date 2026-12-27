@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Containers | DevOps, illustrated</title>
+<meta name="description" content="Pack an app with everything it needs, so it runs the same everywhere.">
+<meta property="og:title" content="Containers | DevOps, illustrated">
+<meta property="og:description" content="Pack an app with everything it needs, so it runs the same everywhere.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html" aria-current="page">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+  </nav>
+</header>
+<main class="wrap">
+<h1>Containers</h1>
+  <p class="intro">An image is built in layers, one for each step in the Dockerfile. If nothing changed in a step or above it, the old layer is reused. Build once, edit something, and build again.</p>
+  <div class="controls">
+    <button class="main" id="build">Build the image</button>
+    <button id="code">Edit the code</button>
+    <button id="package">Add a package</button>
+    <button id="clear">Clear the cache</button>
+  </div>
+  <label class="check"><input type="checkbox" id="careless"> Copy all the code before installing packages</label>
+  <div class="two" style="margin-top:1.25rem">
+    <section class="panel"><h2>Dockerfile</h2><pre class="code" id="dockerfile" tabindex="0"></pre>
+      <p class="soft small" id="edits" style="margin-top:1rem"></p></section>
+    <section class="panel"><h2>Layers</h2><ol class="layers" id="layers"></ol>
+      <p id="result" role="status" style="margin-top:1rem"></p></section>
+  </div>
+  <h2 style="margin-top:2.5rem">Run it</h2>
+  <p class="soft">A container is a running copy of an image. You can start many from the same one.</p>
+  <div class="controls" style="margin-top:1rem"><button id="start">Start a container</button></div>
+  <div class="boxes" id="containers"></div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>Installing packages is the slow step. In the usual order, editing the code leaves it alone, so the next build takes a second. Tick the box and every small edit installs all the packages again.</p>
+    <p>Files saved inside a container are gone when you replace it. Anything worth keeping belongs in a database or a volume, which is storage outside the container.</p>
+    <p>The build times are made up, but the difference between them is realistic.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="ansible.html">← Ansible</a><a href="cicd.html">Next: CI/CD →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const from = { text: 'FROM node:24-slim', about: 'A small Linux with Node.js', time: 9 }
+const workdir = { text: 'WORKDIR /app', about: 'The folder to work in', time: 0.1 }
+const copyList = { text: 'COPY package*.json ./', about: 'Only the list of packages', time: 0.1, uses: ['package'] }
+const install = { text: 'RUN npm ci', about: 'Install the packages', time: 28 }
+const copyAll = { text: 'COPY . .', about: 'All the code', time: 0.4, uses: ['package', 'code'] }
+
+const edits = { code: 1, package: 1 } // Goes up with every edit.
+const cache = new Set()
+const containers = []
+let image = null // { tag, key }
+let tag = 0
+let nextId = 1
+
+const steps = () => ($('#careless').checked
+  ? [from, workdir, copyAll, install]
+  : [from, workdir, copyList, install, copyAll])
+
+/** A layer can be reused only if its own step, the files it uses and every layer above it are the same. */
+function keys() {
+  let key = ''
+  return steps().map((step) => (key += `|${step.text}:${(step.uses || []).map((file) => file + edits[file])}`))
+}
+
+function draw() {
+  const list = steps()
+  $('#dockerfile').textContent = [...list.map((s) => s.text), 'CMD ["node", "server.js"]'].join('\n')
+  const all = keys()
+  const fresh = image && image.key === all.at(-1)
+  $('#edits').textContent = !image ? 'Not built yet.' : fresh ? `Built as v${image.tag}.` : `Changed since v${image.tag}. Build again to get the changes.`
+  $('#layers').replaceChildren(...list.map((step, i) => {
+    const node = el('li', 'node')
+    const known = cache.has(all[i])
+    node.append(el('strong', '', step.about), el('span', 'state', known ? 'In the cache' : 'Needs building'))
+    return node
+  }))
+  $('#start').disabled = !image || containers.length >= 6
+}
+
+function lock(busy) {
+  for (const id of ['build', 'code', 'package', 'clear', 'careless']) $('#' + id).disabled = busy
+}
+
+async function build() {
+  lock(true)
+  draw()
+  const all = keys()
+  let total = 0
+  let reused = 0
+  $('#result').textContent = 'Building…'
+  for (const [i, step] of steps().entries()) {
+    const node = $('#layers').children[i]
+    const label = node.querySelector('.state')
+    if (cache.has(all[i])) {
+      reused++
+      label.textContent = 'Reused, 0 s'
+      node.className = 'node ok'
+      await sleep(150)
+      continue
+    }
+    node.className = 'node run'
+    label.textContent = 'Building…'
+    await sleep(300 + step.time * 50)
+    cache.add(all[i])
+    total += step.time
+    node.className = 'node built'
+    label.textContent = `Built, ${step.time} s`
+  }
+  if (!image || image.key !== all.at(-1)) image = { tag: ++tag, key: all.at(-1) }
+  $('#result').textContent = `v${image.tag} is ready. It took ${total.toFixed(1)} s, with ${reused} of ${all.length} layers reused.`
+  $('#edits').textContent = `Built as v${image.tag}.`
+  $('#start').disabled = containers.length >= 6
+  lock(false)
+}
+
+function drawContainers() {
+  $('#containers').replaceChildren(...containers.map((c) => {
+    const box = el('div', 'node ok')
+    const save = el('button', '', 'Save a file')
+    const replace = el('button', '', 'Replace')
+    save.addEventListener('click', () => { c.files++; drawContainers() })
+    replace.addEventListener('click', () => {
+      Object.assign(c, { id: nextId++, tag: image.tag, files: 0, note: c.files ? 'New container, the saved files are gone' : 'New container' })
+      drawContainers()
+    })
+    save.setAttribute('aria-label', `Save a file in container ${c.id}`)
+    replace.setAttribute('aria-label', `Replace container ${c.id}`)
+    const row = el('div', 'actions')
+    row.append(save, replace)
+    const files = c.files === 1 ? '1 saved file' : `${c.files} saved files`
+    box.append(el('strong', '', `Container ${c.id}`), el('div', 'state', `Running v${c.tag}`), el('div', 'small', c.files ? files : c.note), row)
+    return box
+  }))
+  $('#start').disabled = !image || containers.length >= 6
+}
+
+function edit(file) {
+  edits[file]++
+  $('#result').textContent = ''
+  draw()
+}
+
+$('#build').addEventListener('click', build)
+$('#code').addEventListener('click', () => edit('code'))
+$('#package').addEventListener('click', () => edit('package'))
+$('#clear').addEventListener('click', () => { cache.clear(); $('#result').textContent = ''; draw() })
+$('#careless').addEventListener('change', () => { $('#result').textContent = ''; draw() })
+$('#start').addEventListener('click', () => {
+  containers.push({ id: nextId++, tag: image.tag, files: 0, note: 'No saved files' })
+  drawContainers()
+})
+draw()
+</script>
+</body>
+</html>
