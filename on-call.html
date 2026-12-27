@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On call | DevOps, illustrated</title>
+<meta name="description" content="Something broke. Find the cause and fix it before too many visitors notice.">
+<meta property="og:title" content="On call | DevOps, illustrated">
+<meta property="og:description" content="Something broke. Find the cause and fix it before too many visitors notice.">
+<link rel="canonical" href="https://devops.bburi.dev/on-call.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/on-call.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="on-call.html" aria-current="page">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="intro">
+    <h1>On call</h1>
+    <p class="intro">You look after an online shop, and it’s your turn to answer the alerts. Seven things will go wrong. Find out why, and fix the cause.</p>
+    <div class="lesson" style="margin-top:2rem"><h2>How it works</h2>
+      <p>You get an alert and a message from a customer. The charts show what is wrong. Look around for the reason, then choose what to do.</p>
+      <p>The clock is running: one minute passes every two seconds. A wrong fix also takes time, so a good look around usually pays off. You can pause whenever you like.</p></div>
+    <div class="controls"><button class="main" id="begin">Start your shift</button></div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="shift">
+      <h1 id="number" tabindex="-1"></h1>
+      <dl><div><dt>Time</dt><dd id="clock"></dd></div><div><dt>Visitors affected</dt><dd id="affected"></dd></div></dl>
+      <button id="pause">Pause</button>
+    </div>
+    <div class="node bad page"><strong id="alert"></strong><span id="customer"></span></div>
+    <div class="charts four" id="charts"></div>
+    <div class="two play" id="play">
+      <section class="panel"><h2>Look around</h2>
+        <div class="tabs" id="tabs"></div>
+        <div id="view" class="view"></div></section>
+      <section class="panel"><h2>Do something</h2>
+        <div class="fixes" id="fixes"></div>
+        <p id="message" role="status"></p>
+        <button id="hint">Give me a hint</button></section>
+    </div>
+    <section class="panel" id="review" hidden>
+      <h2 id="reviewTitle" tabindex="-1"></h2>
+      <p id="score"></p>
+      <dl class="terms one"><div><dt>What happened</dt><dd id="cause"></dd></div><div><dt>The clue</dt><dd id="clue"></dd></div><div><dt>Next time</dt><dd id="prevent"></dd></div></dl>
+      <div class="controls" style="margin-bottom:0"><button class="main" id="next"></button><a id="more"></a></div>
+    </section>
+  </section>
+
+  <section id="end" hidden>
+    <h1 id="endTitle" tabindex="-1">Your shift is over</h1>
+    <p class="intro" id="total"></p>
+    <dl class="results" id="results"></dl>
+    <div class="controls"><button class="main" id="again">Play again</button></div>
+    <div class="lesson"><h2>What real teams do next</h2>
+      <p>After an incident, a team writes down what happened, what helped and what to change. The question is never who made the mistake, but how the system let it through.</p></div>
+  </section>
+  <nav class="next" aria-label="Previous and next topic"><a href="monitoring.html">← Monitoring</a><a href="index.html">All topics →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const HEALTHY = { requests: 120, latency: 110, errors: 0.3, queue: 8 }
+const charts = [
+  { key: 'requests', name: 'Requests per second', unit: '', max: 400, limit: 40, below: true, digits: 0 },
+  { key: 'latency', name: 'Response time', unit: ' ms', max: 2000, limit: 500, digits: 0 },
+  { key: 'errors', name: 'Failed requests', unit: '%', max: 100, limit: 5, digits: 1 },
+  { key: 'queue', name: 'Jobs waiting', unit: '', max: 800, limit: 200, digits: 0 },
+]
+const fixes = {
+  rollback: { name: 'Roll back the last release', wrong: 'The previous version has the same problem, so you put the new one back.' },
+  scale: { name: 'Add three web servers', wrong: 'The extra servers changed nothing, so you removed them again.' },
+  remove: { name: 'Take web2 out of the load balancer', wrong: 'That changed nothing, so you put web2 back.' },
+  certificate: { name: 'Renew the certificate', wrong: 'The certificate is new now, but it wasn’t the problem.' },
+  workers: { name: 'Restart the background workers', wrong: 'The workers restarted, but that wasn’t the problem.' },
+  terraform: { name: 'Apply the infrastructure code', wrong: 'Terraform says: no changes. The infrastructure already matches the code.' },
+  ansible: { name: 'Run the Ansible playbook', wrong: 'Ansible says: changed=0. Every server is already set up correctly.' },
+}
+const pages = ['/', '/products', '/products/12', '/cart', '/about']
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
+const any = () => pick(['web1', 'web2', 'web3'])
+const fine = (server = any()) => [`${server}  GET ${pick(pages)} 200 ${Math.round(now.latency)} ms`, 'soft']
+
+// What everything looks like when nothing is wrong. Each incident changes a part of it.
+const servers = {
+  web1: ['ok', 'Working, processor 34%'], web2: ['ok', 'Working, processor 36%'], web3: ['ok', 'Working, processor 33%'],
+  worker1: ['ok', 'Working through the jobs'], database: ['ok', 'Working, processor 21%'],
+}
+const outside = { Name: ['ok', 'Points to the load balancer'], Certificate: ['ok', 'Valid for 61 more days'], Page: ['ok', 'Loads normally'] }
+
+const incidents = [
+  {
+    title: 'A bad release', fix: 'rollback', alert: 'Failed requests are above 5%', customer: 'I can look at everything, but paying doesn’t work.',
+    metrics: { errors: 12 }, impact: 0.12,
+    logs: () => [fine(), [`web1  POST /checkout 500`, 'bad'], ['web1  ERROR checkout.js:42 price is undefined', 'bad']],
+    changes: ['13:58  v2.4.0 released: discount codes at checkout', '11:20  Newsletter sent to 8,000 readers', '09:45  web3 restarted after updates'],
+    outside: { Page: ['ok', 'Home page loads normally'] },
+    hints: ['Which page is failing? The logs name it.', 'Only checkout fails, right after a release that changed checkout.'],
+    cause: 'The new discount codes broke checkout. The tests didn’t try to pay without a code.',
+    clue: 'The logs pointed at checkout.js, and the last release had changed checkout.',
+    prevent: 'Add a test that pays without a discount code, and release to a few visitors first.', more: ['cicd.html', 'CI/CD'],
+  },
+  {
+    title: 'Too many visitors', fix: 'scale', alert: 'Response time is above 500 ms', customer: 'Your site is so slow. Is it just me?',
+    metrics: { requests: 345, latency: 1450, errors: 3 }, impact: 0.6,
+    logs: () => [fine(), [`${any()}  WARN too busy, ${180 + Math.floor(Math.random() * 60)} requests are waiting`, 'run']],
+    changes: ['14:00  Marketing: the winter sale is on TV', '13:20  v2.4.1 released: fixed a typo in the footer', '10:05  web1 restarted after updates'],
+    servers: { web1: ['run', 'Working, processor 98%'], web2: ['run', 'Working, processor 97%'], web3: ['run', 'Working, processor 98%'] },
+    outside: { Page: ['run', 'Loads, but very slowly'] },
+    wrong: { remove: 'The other two got even slower, so you quickly put web2 back.' },
+    hints: ['Look at the number of requests. Is that normal?', 'All three servers are working, but each is completely busy.'],
+    cause: 'The winter sale was on TV and almost three times as many visitors came. The servers couldn’t keep up.',
+    clue: 'Requests went up first, and all servers were just as busy. The release only fixed a typo.',
+    prevent: 'Let Kubernetes add copies by itself when it gets busy, and ask marketing for a warning.', more: ['kubernetes.html', 'Kubernetes'],
+  },
+  {
+    title: 'An expired certificate', fix: 'certificate', alert: 'Requests per second are below 40', customer: 'My browser says your site isn’t safe!',
+    metrics: { requests: 5, latency: 90, errors: 0.1 }, impact: 0.95, visitors: 120,
+    logs: () => [[`${any()}  GET /health 200 4 ms`, 'soft'], ['lb    INFO connection closed by the visitor before the first request', '']],
+    changes: ['13:30  v2.4.1 released: new colours for the buttons', '09:00  Automatic certificate renewal failed, third time', '08:40  web2 restarted after updates'],
+    servers: { web1: ['ok', 'Working, processor 3%'], web2: ['ok', 'Working, processor 3%'], web3: ['ok', 'Working, processor 2%'] },
+    outside: { Certificate: ['bad', 'Expired at 14:00 today'], Page: ['bad', 'The browser refuses to load it'] },
+    hints: ['The servers are fine, but nobody reaches them. Look at the shop the way a visitor does.', 'The check from outside says the certificate expired.'],
+    cause: 'The certificate expired at 14:00. Browsers blocked the shop, so visitors never got to the servers.',
+    clue: 'Hardly any errors, but hardly any visitors either. Only the check from outside showed why.',
+    prevent: 'Send an alert two weeks before a certificate expires, and another when renewal fails.', more: ['dns.html', 'DNS and HTTPS'],
+  },
+  {
+    title: 'Stopped workers', fix: 'workers', alert: 'More than 200 jobs are waiting', customer: 'I paid an hour ago and still have no confirmation email.',
+    metrics: { queue: 'growing' }, impact: 0.08,
+    logs: (n) => [fine(), ...(n % 4 === 0 ? [[`queue WARN nobody picked up job ${4100 + n}: send confirmation email`, 'run']] : [])],
+    first: ['worker1  killed: out of memory', 'bad'],
+    changes: ['13:25  Photo import started: 40,000 large images', '12:10  v2.4.1 released: new text on the contact page', '09:30  Newsletter sent to 8,000 readers'],
+    servers: { worker1: ['bad', 'Stopped, ran out of memory'] },
+    hints: ['The website is fast and has no errors. What happens after someone pays?', 'Emails are sent by a background worker. Check whether it’s still running.'],
+    cause: 'A big photo import used up all the memory, and the worker that also sends the emails was stopped.',
+    clue: 'The website looked healthy and only the waiting jobs grew. The server list showed worker1 had stopped.',
+    prevent: 'Let workers restart by themselves, and give big imports a worker of their own.', more: ['monitoring.html', 'Monitoring'],
+  },
+  {
+    title: 'A dead server', fix: 'remove', alert: 'Failed requests are above 5%', customer: 'It works, then it doesn’t, then it works again.',
+    metrics: { errors: 33 }, impact: 0.33,
+    logs: () => [fine(pick(['web1', 'web3'])), [`lb    GET ${pick(pages)} 502, no connection to web2`, 'bad']],
+    changes: ['12:50  Health checks turned off for maintenance', '11:30  v2.4.1 released: faster images', '10:15  web3 restarted after updates'],
+    servers: { web2: ['bad', 'Not responding at all'] },
+    outside: { Page: ['bad', 'Fails about one time in three'] },
+    wrong: { ansible: 'Ansible says: web2 is unreachable. It can’t repair a server it can’t connect to.' },
+    hints: ['One in three requests fails, and there are three web servers.', 'web2 doesn’t respond, but still gets visitors.'],
+    cause: 'web2 died. Health checks had been turned off for maintenance, so the load balancer kept sending visitors to it.',
+    clue: 'A third of the requests failed, and every failure named web2.',
+    prevent: 'Turn health checks back on, and make sure maintenance ends with a checklist.', more: ['load-balancer.html', 'Load balancing'],
+  },
+  {
+    title: 'A closed firewall', fix: 'terraform', alert: 'Failed requests are above 5%', customer: 'Every page just says ‘something went wrong’.',
+    metrics: { errors: 86, latency: 1800 }, impact: 0.86,
+    logs: () => [[`${any()}  GET ${pick(pages)} 500`, 'bad'], [`${any()}  ERROR no answer from the database at 10.0.2.15:3306`, 'bad']],
+    changes: ['13:52  Someone changed settings in the cloud console by hand', '13:40  v2.4.1 released: faster product search', 'Dec 18  Infrastructure code last applied'],
+    servers: { web1: ['run', 'Waiting for the database'], web2: ['run', 'Waiting for the database'], web3: ['run', 'Waiting for the database'], database: ['ok', 'Working, but gets no connections'] },
+    outside: { Page: ['bad', 'Shows an error'] },
+    hints: ['All web servers fail in the same way. What do they all need?', 'The database works, but nothing can reach it. Someone changed settings by hand.'],
+    cause: 'Someone changed the database firewall by hand and blocked the web servers. Applying the code put the right rule back.',
+    clue: 'The database was healthy but got no connections, and settings had just been changed outside the code.',
+    prevent: 'Give people read-only access to the cloud console, so changes go through the code.', more: ['iac.html', 'Infrastructure as Code'],
+  },
+  {
+    title: 'A config edited by hand', fix: 'ansible', alert: 'Failed requests are above 5%', customer: 'I have to reload the page a few times before it works.',
+    metrics: { errors: 33 }, impact: 0.33,
+    logs: () => [fine(pick(['web1', 'web3'])), [`web2  GET ${pick(pages)} 502`, 'bad'], ['web2  ERROR nginx: nothing is listening on port 8081', 'bad']],
+    changes: ['13:55  Someone logged in to web2 over SSH', '11:30  v2.4.1 released: new footer', 'Dec 15  Ansible playbook last run'],
+    servers: { web2: ['bad', 'Responds, but only with errors'] },
+    outside: { Page: ['bad', 'Fails about one time in three'] },
+    stopgap: 'remove',
+    hints: ['Only web2 fails, but it is still on and responding.', 'nginx on web2 uses the wrong port, and someone had logged in there. How do you put the right config back?'],
+    cause: 'Someone changed the nginx config on web2 and used the wrong port. The playbook put the right config back.',
+    clue: 'All errors came from web2, about a port the other servers don’t use, just after someone logged in.',
+    prevent: 'Run the playbook every night, so changes made by hand don’t last.', more: ['ansible.html', 'Ansible'],
+  },
+]
+
+const views = { logs: 'Logs', changes: 'Recent changes', servers: 'Servers', outside: 'Check from outside' }
+const POINTS = 50
+let order = []
+let results = []
+let now = { ...HEALTHY }
+let game = null // The incident being played.
+let view = 'logs'
+let timer = null
+
+const time = (ticks) => {
+  const minutes = 14 * 60 + 10 + Math.floor(ticks / 2)
+  return `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
+const count = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+for (const chart of charts) {
+  chart.box = el('section', 'panel chart')
+  const top = el('div', 'top')
+  chart.value = el('span', 'value')
+  top.append(el('h3', '', chart.name), chart.value)
+  const y = 100 - (chart.limit / chart.max) * 98
+  chart.box.append(top)
+  chart.box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${POINTS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${POINTS - 1}" y1="${y}" y2="${y}"/><polyline/></svg>`)
+  chart.line = chart.box.querySelector('polyline')
+  $('#charts').append(chart.box)
+}
+for (const [key, name] of Object.entries(views)) {
+  const button = el('button', '', name)
+  button.id = 'tab-' + key
+  button.addEventListener('click', () => { view = key; drawView() })
+  $('#tabs').append(button)
+}
+for (const [key, fix] of Object.entries(fixes)) {
+  fix.button = el('button', '', fix.name)
+  fix.button.addEventListener('click', () => act(key))
+  $('#fixes').append(fix.button)
+}
+
+const broken = () => !game.fixed && !game.stopgap
+
+/** Half a minute in the shop. */
+function measure(sick) {
+  const goal = { ...HEALTHY, ...(sick ? game.incident.metrics : {}) }
+  for (const key of Object.keys(now)) {
+    if (key === 'queue' && goal.queue === 'growing') { now.queue += 11 + Math.random() * 4; continue }
+    now[key] += (goal[key] - now[key]) * 0.45
+    now[key] = Math.max(0, now[key] * (1 + (Math.random() - 0.5) * 0.08))
+  }
+  for (const chart of charts) {
+    chart.data.push(now[chart.key])
+    if (chart.data.length > POINTS) chart.data.shift()
+  }
+  const lines = sick ? game.incident.logs(game.ticks) : [fine()]
+  for (const [text, className] of lines) game.logs.push([`${time(game.ticks)}  ${text}`, className])
+  game.logs.splice(0, game.logs.length - 120)
+}
+
+function tick() {
+  game.ticks++
+  measure(broken())
+  if (broken()) game.affected += (game.incident.visitors || now.requests) * 30 * game.incident.impact * 0.2
+  if (game.working && --game.working.left === 0) finish(game.working.key)
+  else if (game.fixed && --game.settle === 0) return review()
+  draw()
+}
+
+function draw() {
+  $('#clock').textContent = time(game.ticks)
+  $('#affected').textContent = Math.round(game.affected).toLocaleString('en-US')
+  for (const chart of charts) {
+    const value = now[chart.key]
+    const firing = chart.below ? value < chart.limit : value > chart.limit
+    chart.box.classList.toggle('firing', firing)
+    chart.value.textContent = value.toFixed(chart.digits) + chart.unit
+    chart.line.setAttribute('points', chart.data.map((v, i) => `${i},${100 - Math.min(1, v / chart.max) * 98}`).join(' '))
+  }
+  for (const [key, fix] of Object.entries(fixes)) {
+    fix.button.disabled = Boolean(game.working || game.fixed || (key === 'remove' && game.stopgap))
+  }
+  $('#hint').disabled = game.fixed || game.hints >= 2
+  if (view === 'logs' || game.changed) drawView()
+  game.changed = false
+}
+
+function drawView() {
+  for (const key of Object.keys(views)) $('#tab-' + key).setAttribute('aria-pressed', key === view)
+  const target = $('#view')
+  if (view === 'logs') {
+    let box = target.querySelector('.console')
+    if (!box) {
+      box = el('pre', 'console')
+      box.tabIndex = 0
+      box.setAttribute('aria-label', 'Logs')
+      target.replaceChildren(box)
+    }
+    // Stay where the player is reading, unless they are at the newest line.
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    const top = box.scrollTop
+    box.replaceChildren(...game.logs.map(([text, className]) => el('span', className, text + '\n')))
+    box.scrollTop = atEnd ? box.scrollHeight : top
+    return
+  }
+  if (view === 'changes') {
+    const list = el('ul', 'changes')
+    list.append(...game.incident.changes.map((text) => {
+      const [when, what] = text.split('  ')
+      const item = el('li')
+      item.append(el('span', 'soft', when), el('span', '', what))
+      return item
+    }))
+    return target.replaceChildren(list)
+  }
+  const normal = view === 'servers' ? servers : outside
+  const state = game.fixed ? normal : { ...normal, ...game.incident[view] }
+  if (game.stopgap && !game.fixed) {
+    if (view === 'servers') state.web2 = ['bad', 'Still broken, but gets no visitors']
+    else state.Page = normal.Page
+  }
+  const list = el('div', 'checks')
+  list.append(...Object.entries(state).map(([name, [look, text]]) => {
+    const node = el('div', 'node still ' + look)
+    node.append(el('strong', '', name), el('span', 'state', text))
+    return node
+  }))
+  target.replaceChildren(list)
+}
+
+const say = (text) => { $('#message').textContent = text }
+
+function act(key) {
+  game.working = { key, left: 6 }
+  say(`${fixes[key].name}: working on it…`)
+  draw()
+}
+
+function finish(key) {
+  const { incident } = game
+  game.working = null
+  game.changed = true
+  if (key === incident.fix) {
+    game.fixed = true
+    game.settle = 7
+    return say('That was it. Watching the numbers go back to normal…')
+  }
+  if (key === incident.stopgap) {
+    game.stopgap = true
+    return say('Visitors are fine again, well done. But web2 is still broken. Find out why and fix it.')
+  }
+  game.wrong++
+  say((incident.wrong && incident.wrong[key]) || fixes[key].wrong)
+}
+
+function begin() {
+  const incident = incidents[order[results.length]]
+  now = { ...HEALTHY }
+  charts.forEach((chart) => { chart.data = [] })
+  game = { incident, ticks: -40, logs: [], affected: 0, wrong: 0, hints: 0, fixed: false, stopgap: false, working: null }
+  // A normal morning first, then the problem starts just before the alert.
+  while (game.ticks < -14) { game.ticks++; measure(false) }
+  if (incident.first) game.logs.push([`${time(game.ticks)}  ${incident.first[0]}`, incident.first[1]])
+  if (incident.metrics.queue) now.queue = 40
+  while (game.ticks < 0) { game.ticks++; measure(true) }
+  $('#number').textContent = `Incident ${results.length + 1} of ${incidents.length}`
+  $('#alert').textContent = incident.alert
+  $('#customer').textContent = `A customer writes: “${incident.customer}”`
+  say('Nothing done yet.')
+  view = 'logs'
+  $('#view').replaceChildren()
+  for (const [id, hide] of [['intro', true], ['end', true], ['review', true], ['game', false], ['play', false]]) $('#' + id).hidden = hide
+  $('#pause').hidden = false
+  draw()
+  drawView()
+  run(true)
+  $('#number').focus()
+  window.scrollTo(0, 0)
+}
+
+function run(on) {
+  clearInterval(timer)
+  timer = on ? setInterval(tick, 1000) : null
+  $('#pause').textContent = on ? 'Pause' : 'Continue'
+}
+
+function review() {
+  run(false)
+  draw()
+  const { incident } = game
+  const minutes = Math.round((game.ticks - 7) / 2)
+  results.push({ title: incident.title, minutes, wrong: game.wrong, hints: game.hints, affected: Math.round(game.affected) })
+  $('#play').hidden = true
+  $('#pause').hidden = true
+  $('#review').hidden = false
+  $('#reviewTitle').textContent = `Fixed: ${incident.title.toLowerCase()}`
+  $('#score').textContent = `It took ${count(minutes, 'minute')}, and about ${count(Math.round(game.affected), 'visitor')} noticed. `
+    + (game.wrong ? `You tried ${count(game.wrong, 'wrong fix', 'wrong fixes')} first.` : game.hints ? 'Your first fix was right, with a hint.' : 'Your first fix was right.')
+  $('#cause').textContent = incident.cause
+  $('#clue').textContent = incident.clue
+  $('#prevent').textContent = incident.prevent
+  $('#more').href = incident.more[0]
+  $('#more').textContent = `Try it yourself: ${incident.more[1]}`
+  $('#next').textContent = results.length < incidents.length ? 'Next incident' : 'Finish your shift'
+  $('#reviewTitle').focus()
+}
+
+function end() {
+  $('#game').hidden = true
+  $('#end').hidden = false
+  const right = results.filter((r) => !r.wrong).length
+  const minutes = results.reduce((sum, r) => sum + r.minutes, 0)
+  $('#total').textContent = `You fixed all ${results.length} incidents, ${right} of them on the first try. The shop had problems for ${count(minutes, 'minute')} in total.`
+  $('#results').replaceChildren(...results.map((r) => {
+    const row = el('div')
+    const notes = [count(r.minutes, 'minute'), r.wrong ? count(r.wrong, 'wrong fix', 'wrong fixes') : 'first try', ...(r.hints ? [count(r.hints, 'hint')] : [])]
+    row.append(el('dt', '', r.title), el('dd', '', notes.join(', ')))
+    return row
+  }))
+  $('#endTitle').focus()
+  window.scrollTo(0, 0)
+}
+
+function start() {
+  results = []
+  order = incidents.map((_, i) => i).sort(() => Math.random() - 0.5)
+  begin()
+}
+
+$('#begin').addEventListener('click', start)
+$('#again').addEventListener('click', start)
+$('#next').addEventListener('click', () => (results.length < incidents.length ? begin() : end()))
+$('#pause').addEventListener('click', () => run(!timer))
+$('#hint').addEventListener('click', () => {
+  say(`Hint: ${game.incident.hints[game.hints++]}`)
+  draw()
+})
+</script>
+</body>
+</html>
