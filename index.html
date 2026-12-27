@@ -1,34 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DevOps Illustrations</title>
-    <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevOps, illustrated</title>
+<meta name="description" content="Small interactive simulations of how software gets from code to running servers.">
+<meta property="og:title" content="DevOps, illustrated">
+<meta property="og:description" content="Small interactive simulations of how software gets from code to running servers.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="navbar">
-        <a href="index.html" class="active">Home</a>
-        <a href="iac.html">IaC Provisioning</a>
-        <a href="cicd.html">CI/CD Pipeline</a>
-        <a href="monitoring.html">Monitoring</a>
-        <a href="ansible.html">Ansible</a>
-        <a href="load-balancer.html">Load Balancers</a>
-    </div>
-    <main>
-        <h1>DevOps Illustrations</h1>
-        <p>Welcome to the DevOps Illustrations homepage. Use the navigation bar to explore more.</p>
-        <div class="additional-links">
-            <h2>Explore More:</h2>
-            <ul>
-                <li><a href="iac.html">Infrastructure as Code (IaC)</a></li>
-                <li><a href="cicd.html">CI/CD</a></li>
-                <li><a href="monitoring.html">Monitoring Related</a></li>
-                <li><a href="ansible.html">Ansible Related</a></li>
-                <li><a href="load-balancer.html">Load Balancer Related</a></li>
-                
-            </ul>
-        </div>
-    </main>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html" aria-current="page">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+  </nav>
+</header>
+<main class="wrap">
+<h1>DevOps, illustrated</h1>
+  <p class="intro">Five small simulations you can play with. Together they follow one website from its first server to the alert that says it’s down.</p>
+  <ol class="path">
+    <li><a href="iac.html">Infrastructure as Code</a><p>Describe the servers you want in a file, and let a tool create them.</p></li>
+    <li><a href="ansible.html">Ansible</a><p>Install and configure software on every server the same way.</p></li>
+    <li><a href="cicd.html">CI/CD</a><p>Build, test and ship each change automatically, and stop the broken ones.</p></li>
+    <li><a href="load-balancer.html">Load balancing</a><p>Spread visitors over several servers, and skip the ones that are down.</p></li>
+    <li><a href="monitoring.html">Monitoring</a><p>Watch the numbers that matter, and get told when something breaks.</p></li>
+  </ol>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 </body>
 </html>

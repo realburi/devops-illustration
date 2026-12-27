@@ -1,106 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive IaC Provisioning</title>
-    <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infrastructure as Code | DevOps, illustrated</title>
+<meta name="description" content="Describe the servers you want in a file, and let a tool create them.">
+<meta property="og:title" content="Infrastructure as Code | DevOps, illustrated">
+<meta property="og:description" content="Describe the servers you want in a file, and let a tool create them.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="navbar">
-        <a href="index.html">Home</a>
-        <a href="#" class="active">IaC Provisioning</a>
-        <a href="cicd.html">CI/CD Pipeline</a>
-        <a href="monitoring.html">Monitoring</a>
-        <a href="ansible.html">Ansible</a>
-        <a href="load-balancer.html">Load Balancers</a>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html" aria-current="page">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+  </nav>
+</header>
+<main class="wrap">
+<h1>Infrastructure as Code</h1>
+  <p class="intro">You write down what should exist. The tool compares that with what does exist, and changes only the difference. Pick some resources, apply, then change your mind and apply again.</p>
+  <div class="controls">
+    <label><input type="checkbox" id="vpc" checked> Network</label>
+    <label><input type="checkbox" id="ec2" checked> Web server</label>
+    <label><input type="checkbox" id="rds"> Database</label>
+    <label><input type="checkbox" id="s3"> File storage</label>
+    <button class="main" id="apply">Apply</button>
+    <button id="destroy">Destroy everything</button>
+  </div>
+  <div class="two">
+    <section class="panel"><h2>What you wrote</h2><pre class="code" id="code"></pre></section>
+    <section class="panel"><h2>What exists</h2><div class="cloud" id="cloud"></div></section>
+  </div>
+  <pre class="console short" id="console" role="log" aria-label="Terraform output" tabindex="0"></pre>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>Applying twice changes nothing the second time. Things are created in order, because a server needs a network first, and removed in the opposite order.</p>
+    <p>The code is shortened Terraform for AWS. A real setup needs more settings, such as passwords and firewall rules.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="index.html">← All topics</a><a href="ansible.html">Next: Ansible →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+// In creation order: each resource only needs the ones above it.
+const resources = [
+  { id: 'aws_vpc.main', part: 'vpc', name: 'VPC', about: 'Your private network', code: 'cidr_block = "10.0.0.0/16"' },
+  { id: 'aws_subnet.a', part: 'vpc', name: 'Subnet A', about: '10.0.1.0/24, zone a', code: 'vpc_id     = aws_vpc.main.id\n  cidr_block = "10.0.1.0/24"' },
+  { id: 'aws_subnet.b', part: 'vpc', name: 'Subnet B', about: '10.0.2.0/24, zone b', code: 'vpc_id     = aws_vpc.main.id\n  cidr_block = "10.0.2.0/24"' },
+  { id: 'aws_security_group.web', part: 'ec2', name: 'Web firewall', about: 'Lets in web traffic', code: 'vpc_id = aws_vpc.main.id' },
+  { id: 'aws_instance.web', part: 'ec2', name: 'Web server', about: 'An EC2 virtual machine', code: 'instance_type = "t3.micro"\n  subnet_id     = aws_subnet.a.id' },
+  { id: 'aws_security_group.db', part: 'rds', name: 'Database firewall', about: 'Lets in the web server only', code: 'vpc_id = aws_vpc.main.id' },
+  { id: 'aws_db_subnet_group.db', part: 'rds', name: 'Database subnets', about: 'Two zones, as RDS requires', code: 'subnet_ids = [aws_subnet.a.id, aws_subnet.b.id]' },
+  { id: 'aws_db_instance.db', part: 'rds', name: 'Database', about: 'MySQL, managed by RDS', code: 'engine         = "mysql"\n  instance_class = "db.t3.micro"' },
+  { id: 'aws_s3_bucket.files', part: 's3', name: 'File storage', about: 'An S3 bucket', code: 'bucket = "my-files"' },
+]
+const parts = ['vpc', 'ec2', 'rds', 's3']
+const exists = new Set()
+const out = $('#console')
+const nodes = {}
 
-    </div>
-    <div class="container">
-        <h1>Interactive IaC Provisioning</h1>
-        <div id="serviceSelection">
-            <h2>Select Services to Provision:</h2>
-            <label><input type="checkbox" id="vpcCheck" checked> VPC</label>
-            <label><input type="checkbox" id="ec2Check"> EC2 Instance</label>
-            <label><input type="checkbox" id="rdsCheck"> RDS Database</label>
-            <label><input type="checkbox" id="s3Check"> S3 Bucket</label>
-        </div>
-        <button onclick="provisionInfrastructure()">Provision Selected Infrastructure</button>
-        <h2>Provisioning Console:</h2>
-        <div id="console"></div>
-        <h2>Provisioned Infrastructure:</h2>
-        <div id="infrastructure"></div>
-    </div>
+const wanted = () => resources.filter((r) => $('#' + r.part).checked)
 
-    <script>
-        const consoleOutput = document.getElementById('console');
-        const infrastructure = document.getElementById('infrastructure');
+function build() {
+  const vpc = el('div', 'node vpc')
+  const label = el('div', 'label')
+  vpc.append(label)
+  for (const r of resources) {
+    const isVpc = r.id === 'aws_vpc.main'
+    const node = isVpc ? vpc : el('div', 'node')
+    const target = isVpc ? label : node
+    target.append(el('strong', '', r.name), el('span', 'small', r.about))
+    const state = el('div', 'state')
+    node.append(state)
+    if (isVpc) label.append(state)
+    nodes[r.id] = { node, state }
+    if (!isVpc) (r.part === 's3' ? $('#cloud') : vpc).append(node)
+  }
+  $('#cloud').prepend(vpc)
+}
 
-        function log(message) {
-            consoleOutput.innerHTML += `${message}<br>`;
-            consoleOutput.scrollTop = consoleOutput.scrollHeight;
-        }
+function show(r, state, text) {
+  const { node, state: label } = nodes[r.id]
+  node.classList.remove('run', 'ok', 'bad')
+  if (state) node.classList.add(state)
+  label.textContent = text
+}
 
-        function createResource(name, details, explanation) {
-            const resource = document.createElement('div');
-            resource.className = 'resource';
-            resource.innerHTML = `
-                <h3>${name}</h3>
-                <p>${details}</p>
-                <span class="tooltip">${explanation}</span>
-            `;
-            infrastructure.appendChild(resource);
-            return resource;
-        }
+function update() {
+  // A server or database cannot exist without the network.
+  const needsNetwork = $('#ec2').checked || $('#rds').checked
+  if (needsNetwork) $('#vpc').checked = true
+  $('#vpc').disabled = needsNetwork
+  $('#code').textContent = wanted().map((r) => {
+    const [type, name] = r.id.split('.')
+    return `resource "${type}" "${name}" {\n  ${r.code}\n}`
+  }).join('\n\n') || '# Nothing yet. Pick a resource above.'
+}
 
-        async function provisionInfrastructure() {
-            infrastructure.innerHTML = '';
-            consoleOutput.innerHTML = '';
+function lock(busy) {
+  for (const id of [...parts, 'apply', 'destroy']) $('#' + id).disabled = busy
+  if (!busy) update()
+}
 
-            log("Starting infrastructure provisioning...");
+async function run(command, goal) {
+  lock(true)
+  out.textContent = ''
+  const add = goal.filter((r) => !exists.has(r.id))
+  const remove = resources.filter((r) => exists.has(r.id) && !goal.includes(r)).reverse()
+  log(out, '$ terraform ' + command)
+  await sleep(400)
+  if (!add.length && !remove.length) {
+    log(out, 'No changes. What exists already matches what you wrote.', 'ok')
+    return lock(false)
+  }
+  log(out, `Plan: ${add.length} to add, 0 to change, ${remove.length} to destroy.`)
+  await sleep(700)
+  for (const r of remove) {
+    show(r, 'run', 'Destroying…')
+    log(out, `${r.id}: Destroying...`, 'run')
+    await sleep(450)
+    exists.delete(r.id)
+    show(r, '', 'Not created')
+    log(out, `${r.id}: Destruction complete`)
+  }
+  for (const r of add) {
+    show(r, 'run', 'Creating…')
+    log(out, `${r.id}: Creating...`, 'run')
+    await sleep(r.id === 'aws_db_instance.db' ? 1600 : 550)
+    exists.add(r.id)
+    show(r, 'ok', 'Running')
+    log(out, `${r.id}: Creation complete`, 'ok')
+  }
+  log(out, `Done. ${add.length} added, 0 changed, ${remove.length} destroyed.`, 'ok')
+  lock(false)
+}
 
-            if (document.getElementById('vpcCheck').checked) {
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                log("Creating VPC...");
-                createResource("VPC", "CIDR: 10.0.0.0/16", "Virtual Private Cloud: Isolates your resources in a virtual network.");
-                
-                await new Promise(resolve => setTimeout(resolve, 800));
-                log("Creating Subnet...");
-                createResource("Subnet", "CIDR: 10.0.1.0/24", "Subnet: A range of IP addresses in your VPC where you can place resources.");
-            }
-
-            if (document.getElementById('ec2Check').checked) {
-                await new Promise(resolve => setTimeout(resolve, 1200));
-                log("Creating EC2 Security Group...");
-                createResource("EC2 SG", "Allow SSH, HTTP", "Security Group: Acts as a virtual firewall for your EC2 instance.");
-
-                await new Promise(resolve => setTimeout(resolve, 2000));
-                log("Launching EC2 Instance...");
-                createResource("EC2 Instance", "t2.micro", "Elastic Compute Cloud: Virtual server in the cloud for running applications.");
-            }
-
-            if (document.getElementById('rdsCheck').checked) {
-                await new Promise(resolve => setTimeout(resolve, 1500));
-                log("Creating RDS Subnet Group...");
-                createResource("RDS Subnet Group", "For RDS", "DB Subnet Group: Specifies subnets and IP ranges for your RDS instance.");
-
-                await new Promise(resolve => setTimeout(resolve, 1200));
-                log("Creating RDS Security Group...");
-                createResource("RDS SG", "Allow MySQL (3306)", "Database Security Group: Controls access to your RDS instance.");
-
-                await new Promise(resolve => setTimeout(resolve, 3000));
-                log("Launching RDS Instance...");
-                createResource("RDS Instance", "MySQL 5.7, t2.micro", "Relational Database Service: Managed database service for MySQL.");
-            }
-
-            if (document.getElementById('s3Check').checked) {
-                await new Promise(resolve => setTimeout(resolve, 1500));
-                log("Creating S3 Bucket...");
-                createResource("S3 Bucket", "my-unique-bucket", "Simple Storage Service: Object storage for storing and retrieving any amount of data.");
-            }
-
-            log("Infrastructure provisioning complete!");
-        }
-    </script>
+build()
+resources.forEach((r) => show(r, '', 'Not created'))
+parts.forEach((id) => $('#' + id).addEventListener('change', update))
+$('#apply').addEventListener('click', () => run('apply', wanted()))
+$('#destroy').addEventListener('click', () => run('destroy', []))
+update()
+log(out, 'Press Apply to create what you wrote.', 'soft')
+</script>
 </body>
 </html>

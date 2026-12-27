@@ -1,221 +1,156 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Load Balancer Visualization</title>
-    <style>
-        .body-lb {
-            font-family: Arial, sans-serif;
-            /* display: flex;
-            justify-content: center;
-            align-items: center; */
-            min-height: 100vh;
-            margin: 0;
-            background-color: #f0f0f0;
-        }
-        .container-lb {
-            margin: 20px auto;
-            background-color: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            width: 80%;
-            max-width: 600px;
-        }
-        h1 {
-            text-align: center;
-        }
-        .load-balancer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-        .server {
-            padding: 10px;
-            margin: 5px;
-            border-radius: 4px;
-            background-color: #ddd;
-            transition: background-color 0.3s;
-        }
-        .server.active {
-            background-color: #4CAF50;
-            color: white;
-        }
-        .arrow {
-            font-size: 24px;
-            margin: 0 10px;
-        }
-        select, button {
-            margin: 10px 0;
-            padding: 5px;
-        }
-        #requestCount {
-            text-align: center;
-            margin-bottom: 10px;
-        }
-        .slider-container {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: 20px;
-        }
-        #rateSlider {
-            width: 70%;
-        }
-        #rateValue {
-            width: 30px;
-            text-align: right;
-        }
-        #explanation {
-            margin-top: 20px;
-            padding: 10px;
-            background-color: #f9f9f9;
-            border-radius: 4px;
-            font-size: 0.9em;
-        }
-    </style>
-        <link rel="stylesheet" href="styles.css">
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load balancing | DevOps, illustrated</title>
+<meta name="description" content="Spread visitors over several servers, and skip the ones that are down.">
+<meta property="og:title" content="Load balancing | DevOps, illustrated">
+<meta property="og:description" content="Spread visitors over several servers, and skip the ones that are down.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
 </head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="load-balancer.html" aria-current="page">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+  </nav>
+</header>
+<main class="wrap">
+<h1>Load balancing</h1>
+  <p class="intro">A load balancer sits in front of your servers and picks one for each request. Here, server 1 is fast and server 3 is slow. Try each method, then take a server down.</p>
+  <div class="controls">
+    <label>Method
+      <select id="method">
+        <option value="roundRobin">Round robin</option>
+        <option value="leastConnections">Least connections</option>
+        <option value="leastTime">Least response time</option>
+        <option value="leastBandwidth">Least bandwidth</option>
+        <option value="ipHash">IP hash</option>
+      </select></label>
+    <label>Requests per second <input type="range" id="rate" min="1" max="10" value="4"> <output id="rateValue">4</output></label>
+    <button id="toggle">Pause</button>
+  </div>
+  <p id="about" class="soft" style="min-height:3.2em"></p>
+  <div class="lb"><div class="box">Load balancer</div><div class="lanes" id="lanes"></div></div>
+  <p class="soft small" style="margin-top:1rem">Each circle is a request, and its letter is the visitor who sent it. <span id="lost"></span></p>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>With round robin, requests pile up on the slow server because it gets as many as the fast one. Least connections evens that out. With IP hash, the same letter always goes to the same server, until one goes down.</p>
+    <p>Real load balancers find broken servers with health checks: they ask each server every few seconds whether it’s fine. Here it’s noticed right away.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="cicd.html">← CI/CD</a><a href="monitoring.html">Next: Monitoring →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const servers = [400, 900, 2000].map((speed, i) => ({ name: `Server ${i + 1}`, speed, up: true, active: [], served: 0, average: speed }))
+// Example visitors. The addresses are reserved for documentation.
+const visitors = 'ABCDEF'.split('').map((letter, i) => ({ letter, ip: `203.0.113.${10 + i * 7}` }))
+const about = {
+  roundRobin: 'Takes turns: 1, 2, 3, 1, 2, 3. Simple, and good when all servers are equally fast.',
+  leastConnections: 'Picks the server with the fewest unfinished requests. Good when some requests or servers are slower.',
+  leastTime: 'Prefers servers that have been answering quickly and aren’t busy.',
+  leastBandwidth: 'Picks the server sending the least data right now. Good for downloads and video.',
+  ipHash: 'Calculates the server from the visitor’s address, so each visitor keeps the same one. Useful when a server remembers who is logged in.',
+}
+let turn = -1
+let lost = 0
+let timer = null
 
-<body class="body-lb">
-    <div class="navbar">
-        <a href="index.html">Home</a>
-        <a href="iac.html">IaC Provisioning</a>
-        <a href="cicd.html">CI/CD Pipeline</a>
-        <a href="monitoring.html">Monitoring</a>
-        <a href="ansible.html">Ansible</a>
-        <a href="load-balancer.html" class="active">Load Balancers</a>
-    </div>
-    
-    <div class="container-lb">
-        <h1>Load Balancer Visualization</h1>
-        <select id="algorithm">
-            <option value="roundRobin">Round Robin</option>
-            <option value="ipHash">IP Hash</option>
-            <option value="leastConnections">Least Connections</option>
-            <option value="leastResponseTime">Least Response Time</option>
-            <option value="leastBandwidth">Least Bandwidth</option>
-        </select>
-        <div class="load-balancer">
-            <div class="server">Load Balancer</div>
-            <span class="arrow">→</span>
-            <div>
-                <div class="server" id="server1">Server 1</div>
-                <div class="server" id="server2">Server 2</div>
-                <div class="server" id="server3">Server 3</div>
-            </div>
-        </div>
-        <div id="requestCount">Requests processed: 0</div>
-        <button id="startStop">Start</button>
-        <div class="slider-container">
-            <label for="rateSlider">Requests per second:</label>
-            <input type="range" id="rateSlider" min="1" max="10" value="1" step="1">
-            <span id="rateValue">1</span>
-        </div>
-        <div id="explanation"></div>
-    </div>
+const lowest = (list, score) => list.reduce((best, s) => (score(s) < score(best) ? s : best))
+const methods = {
+  roundRobin() {
+    do turn = (turn + 1) % servers.length; while (!servers[turn].up)
+    return servers[turn]
+  },
+  leastConnections: (up) => lowest(up, (s) => s.active.length),
+  leastTime: (up) => lowest(up, (s) => s.average * (s.active.length + 1)),
+  leastBandwidth: (up) => lowest(up, (s) => s.active.reduce((sum, r) => sum + r.size, 0)),
+  ipHash(up, visitor) {
+    let hash = 0
+    for (const char of visitor.ip) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+    return up[hash % up.length]
+  },
+}
 
-    <script>
-        const servers = [
-            { id: 'server1', connections: 0, responseTime: 100, bandwidth: 100 },
-            { id: 'server2', connections: 0, responseTime: 150, bandwidth: 150 },
-            { id: 'server3', connections: 0, responseTime: 200, bandwidth: 200 }
-        ];
-        const ipAddresses = ['192.168.1.1', '10.0.0.1', '172.16.0.1'];
-        let currentServer = 0;
-        let requestCount = 0;
-        let intervalId = null;
-        let requestRate = 1;
+for (const server of servers) {
+  const lane = el('div', 'lane')
+  server.wire = el('div', 'wire')
+  server.box = el('div', 'node server')
+  const row = el('div', 'row')
+  server.button = el('button', '', 'Take down')
+  server.button.addEventListener('click', () => {
+    server.up = !server.up
+    if (!server.up) { lost += server.active.length; server.active = [] }
+    draw()
+  })
+  row.append(el('strong', '', server.name), server.button)
+  server.busy = el('div', 'busy')
+  server.stats = el('div', 'state')
+  server.box.append(row, server.busy, server.stats)
+  lane.append(server.wire, server.box)
+  $('#lanes').append(lane)
+}
 
-        const explanations = {
-            roundRobin: "Round Robin: Distributes requests sequentially to each server in turn. Simple and fair, but doesn't consider server load or capacity.",
-            ipHash: "IP Hash: Consistently maps specific client IP addresses to specific servers. Useful for maintaining session consistency for clients.",
-            leastConnections: "Least Connections: Sends new requests to the server with the fewest active connections. Good for evening out load across servers with different capacities.",
-            leastResponseTime: "Least Response Time: Directs traffic to the server with the lowest average response time. Helps maintain optimal performance for end-users.",
-            leastBandwidth: "Least Bandwidth: Routes requests to the server currently serving the least amount of traffic (in Mbps). Useful for preventing any single server from becoming a bottleneck."
-        };
+function draw() {
+  for (const s of servers) {
+    s.box.className = 'node server ' + (s.up ? '' : 'bad')
+    s.button.textContent = s.up ? 'Take down' : 'Bring back'
+    s.button.setAttribute('aria-label', `${s.button.textContent}: ${s.name}`)
+    s.busy.replaceChildren(...s.active.map((r) => el('span', 'request', r.letter)))
+    s.stats.textContent = s.up
+      ? `${s.served} answered, about ${(s.average / 1000).toFixed(1)} s each`
+      : 'Down, gets no requests'
+  }
+  $('#lost').textContent = lost ? `${lost} lost so far.` : ''
+}
 
-        function updateUI() {
-            servers.forEach((server, index) => {
-                const serverEl = document.getElementById(server.id);
-                serverEl.classList.toggle('active', index === currentServer);
-                serverEl.textContent = `${server.id.charAt(0).toUpperCase() + server.id.slice(1)}
-                    Conn: ${server.connections}, RT: ${server.responseTime}ms, BW: ${server.bandwidth}Mbps`;
-            });
-            document.getElementById('requestCount').textContent = `Requests processed: ${requestCount}`;
-            document.getElementById('explanation').textContent = explanations[document.getElementById('algorithm').value];
-        }
+function send() {
+  const up = servers.filter((s) => s.up)
+  if (!up.length) { lost++; return draw() }
+  const visitor = visitors[Math.floor(Math.random() * visitors.length)]
+  const server = methods[$('#method').value](up, visitor)
+  const request = { letter: visitor.letter, size: 1 + Math.random() * 4 }
+  // Counted from the moment it is sent, so a burst does not all pick the same server.
+  server.active.push(request)
+  const dot = el('span', 'request', visitor.letter)
+  server.wire.append(dot)
+  setTimeout(() => dot.remove(), 500)
+  const time = server.speed * (0.7 + Math.random() * 0.6)
+  setTimeout(() => {
+    if (!server.active.includes(request)) return // Lost when the server went down.
+    server.active = server.active.filter((r) => r !== request)
+    server.served++
+    server.average = server.average * 0.8 + time * 0.2
+    draw()
+  }, 500 + time)
+  draw()
+}
 
-        function distributeRequest() {
-            const algorithm = document.getElementById('algorithm').value;
-            switch(algorithm) {
-                case 'roundRobin':
-                    currentServer = (currentServer + 1) % servers.length;
-                    break;
-                case 'ipHash':
-                    const randomIP = ipAddresses[Math.floor(Math.random() * ipAddresses.length)];
-                    currentServer = randomIP.split('.').reduce((acc, octet) => acc + parseInt(octet), 0) % servers.length;
-                    break;
-                case 'leastConnections':
-                    currentServer = servers.reduce((min, server, index) => 
-                        server.connections < servers[min].connections ? index : min, 0);
-                    break;
-                case 'leastResponseTime':
-                    currentServer = servers.reduce((min, server, index) => 
-                        server.responseTime < servers[min].responseTime ? index : min, 0);
-                    break;
-                case 'leastBandwidth':
-                    currentServer = servers.reduce((min, server, index) => 
-                        server.bandwidth < servers[min].bandwidth ? index : min, 0);
-                    break;
-            }
-            servers[currentServer].connections++;
-            requestCount++;
-            updateUI();
-        }
+function start() {
+  clearInterval(timer)
+  timer = setInterval(send, 1000 / $('#rate').value)
+  $('#toggle').textContent = 'Pause'
+}
 
-        function startSimulation() {
-            if (intervalId) {
-                clearInterval(intervalId);
-            }
-            intervalId = setInterval(() => {
-                for (let i = 0; i < requestRate; i++) {
-                    distributeRequest();
-                }
-            }, 1000);
-            document.getElementById('startStop').textContent = 'Stop';
-        }
-
-        function stopSimulation() {
-            if (intervalId) {
-                clearInterval(intervalId);
-                intervalId = null;
-            }
-            document.getElementById('startStop').textContent = 'Start';
-        }
-
-        document.getElementById('startStop').addEventListener('click', function() {
-            if (intervalId) {
-                stopSimulation();
-            } else {
-                startSimulation();
-            }
-        });
-
-        document.getElementById('algorithm').addEventListener('change', updateUI);
-
-        document.getElementById('rateSlider').addEventListener('input', function() {
-            requestRate = parseInt(this.value);
-            document.getElementById('rateValue').textContent = requestRate;
-            if (intervalId) {
-                startSimulation(); // Restart the simulation with the new rate
-            }
-        });
-
-        updateUI();
-    </script>
+$('#toggle').addEventListener('click', () => {
+  if (!timer) return start()
+  clearInterval(timer)
+  timer = null
+  $('#toggle').textContent = 'Continue'
+})
+$('#rate').addEventListener('input', () => {
+  $('#rateValue').textContent = $('#rate').value
+  if (timer) start()
+})
+$('#method').addEventListener('change', () => { $('#about').textContent = about[$('#method').value] })
+$('#about').textContent = about.roundRobin
+draw()
+start()
+</script>
 </body>
 </html>
