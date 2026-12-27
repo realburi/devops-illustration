@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS and HTTPS | DevOps, illustrated</title>
+<meta name="description" content="Turn a name into a server, and prove it’s the right one.">
+<meta property="og:title" content="DNS and HTTPS | DevOps, illustrated">
+<meta property="og:description" content="Turn a name into a server, and prove it’s the right one.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="dns.html" aria-current="page">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+  </nav>
+</header>
+<main class="wrap">
+<h1>DNS and HTTPS</h1>
+  <p class="intro">DNS turns a name into the address of a server. HTTPS then checks that the server really belongs to that name. Here, a website is moving to a new server. Change the record, then visit the site.</p>
+  <div class="controls">
+    <label>The record points to
+      <select id="record">
+        <option value="old">Old server</option>
+        <option value="new">New server</option>
+        <option value="none">Nothing, no record</option>
+      </select></label>
+    <label>New server’s certificate
+      <select id="certificate">
+        <option value="valid">Valid</option>
+        <option value="name">For another name</option>
+        <option value="expired">Expired</option>
+      </select></label>
+    <label><input type="checkbox" id="oldOn" checked> Old server is on</label>
+  </div>
+  <section class="panel">
+    <div class="visit"><h2>Your visit</h2>
+      <div class="actions"><button class="main" id="visit">Visit www.example.com</button><button id="forget">Forget the saved answer</button></div></div>
+    <ol class="stages four" id="steps"></ol>
+    <p id="result" role="status" style="margin-top:1rem;min-height:3.2em"></p>
+  </section>
+  <h2 style="margin-top:2.5rem">Everyone else</h2>
+  <p class="soft">Other visitors keep coming back. They ask DNS again only when their saved answer expires.</p>
+  <div class="controls" style="margin-top:.75rem"><label>Keep answers for <input type="range" id="ttl" min="4" max="30" value="12"> <output id="ttlValue">12 s</output></label></div>
+  <p id="summary" style="margin-bottom:1rem"></p>
+  <div class="boxes" id="visitors"></div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>After you change the record, some visitors still go to the old server until their saved answer expires. That is why you keep the old server running for a while. The time to keep an answer is called the TTL, and it’s usually between a few minutes and a day.</p>
+    <p>“This name doesn’t exist” is saved too. If you visit a new address before its record exists, it can keep failing for you after everyone else can open it.</p>
+    <p>A certificate problem is different: DNS worked and the server answered, but it couldn’t prove that it belongs to the name. The browser stops before loading the page.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="kubernetes.html">← Kubernetes</a><a href="load-balancer.html">Next: Load balancing →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const servers = {
+  old: { name: 'the old server', ip: '203.0.113.10' },
+  new: { name: 'the new server', ip: '203.0.113.20' },
+}
+const steps = ['Look up the name', 'Connect', 'Check the certificate', 'Load the page'].map((name) => {
+  const step = { node: el('li', 'node'), label: el('span', 'state') }
+  step.node.append(el('strong', '', name), step.label)
+  $('#steps').append(step.node)
+  return step
+})
+const you = { saved: null }
+const visitors = Array.from({ length: 5 }, (_, i) => {
+  const visitor = { name: `Visitor ${i + 1}`, saved: null, node: el('div', 'node'), place: el('div', 'state'), time: el('div', 'small') }
+  visitor.node.append(el('strong', '', visitor.name), visitor.place, visitor.time)
+  $('#visitors').append(visitor.node)
+  return visitor
+})
+const ttl = () => Number($('#ttl').value)
+
+/** Uses the saved answer while it is still good. Otherwise asks DNS and saves what it says, even "no such name". */
+function lookUp(visitor) {
+  const now = Date.now()
+  if (visitor.saved && visitor.saved.until > now) return { to: visitor.saved.to, reused: true }
+  visitor.saved = { to: $('#record').value, until: now + ttl() * 1000 }
+  return { to: visitor.saved.to, reused: false }
+}
+
+/** The step where a visit to this server fails, or null if it works. */
+function problem(to) {
+  if (to === 'none') return { step: 0, short: 'Name not found', text: 'Server not found. DNS says this name doesn’t exist.' }
+  if (to === 'old') return $('#oldOn').checked ? null : { step: 1, short: 'No answer', text: 'Unable to connect. The name was found, but the old server is off.' }
+  const certificate = $('#certificate').value
+  if (certificate === 'name') return { step: 2, short: 'Wrong name', text: 'Security warning: the certificate is for another name. Firefox calls this SSL_ERROR_BAD_CERT_DOMAIN.' }
+  if (certificate === 'expired') return { step: 2, short: 'Expired', text: 'Security warning: the certificate has expired. Firefox calls this SEC_ERROR_EXPIRED_CERTIFICATE.' }
+  return null
+}
+
+function show(step, state, text) {
+  steps[step].node.className = 'node ' + state
+  steps[step].label.textContent = text
+}
+
+async function visit() {
+  const inputs = ['visit', 'forget', 'record', 'certificate', 'oldOn']
+  inputs.forEach((id) => { $('#' + id).disabled = true })
+  steps.forEach((_, i) => show(i, '', 'Waiting'))
+  $('#result').textContent = ''
+  const { to, reused } = lookUp(you)
+  const failure = problem(to)
+  const done = [
+    to === 'none' ? '' : `${servers[to].ip}${reused ? ', saved earlier' : ''}`,
+    'The server answered', 'It belongs to this name', 'Loaded',
+  ]
+  for (let i = 0; i < steps.length; i++) {
+    show(i, 'run', i === 0 ? (reused ? 'Using the saved answer…' : 'Asking DNS…') : 'Working…')
+    await sleep(reused && i === 0 ? 300 : 700)
+    if (failure && failure.step === i) {
+      show(i, 'bad', failure.short)
+      for (let j = i + 1; j < steps.length; j++) show(j, '', 'Not reached')
+      break
+    }
+    show(i, 'ok', done[i])
+  }
+  const stale = reused && to !== $('#record').value
+  $('#result').textContent = (failure ? failure.text : `The page came from ${servers[to].name}.`)
+    + (stale ? ' Your computer used a saved answer from before the record changed.' : '')
+  inputs.forEach((id) => { $('#' + id).disabled = false })
+}
+
+function tick() {
+  let behind = 0
+  let failing = 0
+  for (const visitor of visitors) {
+    const { to } = lookUp(visitor)
+    const failure = problem(to)
+    if (to !== $('#record').value) behind++
+    if (failure) failing++
+    visitor.node.className = 'node ' + (failure ? 'bad' : 'ok')
+    const where = to === 'none' ? 'No server' : to === 'old' ? 'Old server' : 'New server'
+    visitor.place.textContent = failure ? `${where}: ${failure.short.toLowerCase()}` : where
+    visitor.time.textContent = `Asks again in ${Math.ceil((visitor.saved.until - Date.now()) / 1000)} s`
+  }
+  $('#summary').textContent = (behind ? `${behind} of ${visitors.length} still use the previous answer.` : 'Everyone has the current answer.')
+    + (failing ? ` ${failing} can’t open the site.` : '')
+}
+
+$('#visit').addEventListener('click', visit)
+$('#forget').addEventListener('click', () => {
+  you.saved = null
+  steps.forEach((_, i) => show(i, '', 'Waiting'))
+  $('#result').textContent = 'Forgotten. Your next visit asks DNS again.'
+})
+$('#ttl').addEventListener('input', () => { $('#ttlValue').textContent = `${ttl()} s` })
+for (const id of ['record', 'certificate', 'oldOn']) $('#' + id).addEventListener('change', tick)
+
+steps.forEach((_, i) => show(i, '', 'Waiting'))
+// Everyone asked at a different moment, so their answers expire one by one.
+visitors.forEach((visitor, i) => { visitor.saved = { to: 'old', until: Date.now() + (ttl() * 1000 * (i + 1)) / visitors.length } })
+tick()
+setInterval(tick, 250)
+</script>
+</body>
+</html>

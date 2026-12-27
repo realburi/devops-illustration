@@ -2,19 +2,20 @@
 
 Small interactive simulations of how software gets from code to running servers.
 
-**[Open the site](https://realburi.github.io/devops-illustration/)**
+**[Open the site](https://devops.bburi.dev/)**
 
 ![The load balancing page, with requests moving to three servers](docs/screenshot.png)
 
 | Page | What you can try |
 | --- | --- |
-| [Infrastructure as Code](https://realburi.github.io/devops-illustration/iac.html) | Pick resources, apply, and see only the difference change |
-| [Ansible](https://realburi.github.io/devops-illustration/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
-| [Containers](https://realburi.github.io/devops-illustration/containers.html) | Build an image, edit something, and see which layers are reused |
-| [CI/CD](https://realburi.github.io/devops-illustration/cicd.html) | Push a broken change and see it stopped before production |
-| [Kubernetes](https://realburi.github.io/devops-illustration/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version |
-| [Load balancing](https://realburi.github.io/devops-illustration/load-balancer.html) | Compare five methods and take a server down |
-| [Monitoring](https://realburi.github.io/devops-illustration/monitoring.html) | Cause a problem and find out which alert fires |
+| [Infrastructure as Code](https://devops.bburi.dev/iac.html) | Pick resources, apply, and see only the difference change |
+| [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
+| [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
+| [CI/CD](https://devops.bburi.dev/cicd.html) | Push a broken change and see it stopped before production |
+| [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version |
+| [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one |
+| [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare five methods and take a server down |
+| [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem and find out which alert fires |
 
 Everything is simulated in the browser. Nothing connects to a real server.
 
