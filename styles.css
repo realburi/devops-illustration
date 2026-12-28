@@ -244,6 +244,21 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .block.dark { filter: grayscale(1) brightness(.55); }
 .code.tall { max-height: 32rem; }
 
+/* Fill a cluster: one GB of memory is one --unit high */
+.farm { --unit: 2.4rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .9rem; align-items: end; }
+.server-frame .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 36px; margin-bottom: .4rem; }
+.server-frame .rent { min-height: 34px; padding: 0 .7rem; font-size: .875rem; }
+.inside { display: flex; flex-direction: column; height: calc(var(--gb) * var(--unit) + 16px); padding: 6px; border: 2px solid var(--line); border-radius: 6px; background: var(--surface); }
+.inside .block, .inside .slot { flex: none; height: calc(var(--gb) * var(--unit)); min-height: 0; margin: 0; }
+.inside .block { padding-block: .3rem; border-top: 8px solid var(--bg-gap, var(--surface)); border-radius: 0 0 5px 5px; }
+.inside .block::before { top: -7px; }
+.inside .slot { display: grid; place-items: center; align-content: center; }
+.unused .inside { height: 3.4rem; place-content: center; text-align: center; border-style: dashed; background: none; }
+.server-frame.dark .inside { background: #1b1b1b; border-color: #1b1b1b; --bg-gap: #1b1b1b; }
+.server-frame.dark .block { filter: grayscale(1) brightness(.7); }
+.server-frame.dark .slot { visibility: hidden; }
+.waitingpods { padding: .6rem 1rem; border: 2px solid var(--bad); border-radius: 6px; color: var(--bad); }
+
 /* On call */
 .shifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem; }
 .shifts .panel { display: flex; flex-direction: column; align-items: flex-start; }

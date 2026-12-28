@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fill a cluster | DevOps, illustrated</title>
+<meta name="description" content="Fit pods onto servers, then lose a server and see what still runs.">
+<meta property="og:title" content="Fill a cluster | DevOps, illustrated">
+<meta property="og:description" content="Fit pods onto servers, then lose a server and see what still runs.">
+<link rel="canonical" href="https://devops.bburi.dev/cluster.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/cluster.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html" aria-current="true">Kubernetes</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Fill a cluster</h1>
+  <p class="intro">Normally Kubernetes decides which server runs which pod. Today, that’s your job. The taller a block, the more memory it needs. Fit them in, and then see what happens when a server fails.</p>
+  <div class="tabs orders" id="orders" role="group" aria-label="Orders"></div>
+  <section class="order"><h2 id="orderName"></h2><p class="soft" id="orderText"></p><ul class="goals" id="goals"></ul></section>
+  <div class="picked"><p id="picked" role="status"></p><div class="actions"><button id="out">Take it out</button><button id="cancel">Cancel</button></div></div>
+  <div class="two stackpage netpage">
+    <div class="side">
+      <section class="panel"><h2>Your pods</h2><div class="blocks" id="blocks"></div></section>
+      <div class="buildbar"><div class="controls"><button class="main" id="send">Test it</button><button id="empty">Start over</button></div>
+        <p class="result" id="result" role="status"></p>
+        <div class="actions"><button class="main" id="nextOrder" hidden>Next order</button></div></div>
+    </div>
+    <div class="map" id="board"></div>
+  </div>
+  <div class="two" style="margin-top:1.5rem">
+    <section><h2>What happens</h2><div class="checks" id="tests" style="margin-top:.75rem"></div></section>
+    <section class="panel"><h2>What you’d write</h2><pre class="code tall" id="code" tabindex="0"></pre></section>
+  </div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>When a server fails, Kubernetes starts its pods again somewhere else, but only where there’s room. Full servers look efficient, until you need the space.</p>
+    <p>Copies only help if they’re on different servers. Otherwise one failure takes them all.</p>
+    <p>What a pod asks for is a reservation. If it asks for too little, Kubernetes gives the rest away. A limit does the opposite: it protects the neighbours when a pod takes too much.</p>
+    <p>In real life you don’t place pods by hand. You write rules like the ones above, and Kubernetes finds the places. It also looks at processor time, and a database has to bring its disk along, which takes longer.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="kubernetes.html">← Kubernetes</a><a href="dns.html">Next: DNS and HTTPS →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script src="blocks.js"></script>
+<script>
+// Memory in GB. When a server fails, pods look for a new place in this order.
+const pods = {
+  database: { name: 'Database', kind: 'make', memory: 4, about: 'All orders and customers.' },
+  shop1: { name: 'Shop, copy 1', app: 'shop', kind: 'ship', memory: 2, about: 'What visitors see.' },
+  shop2: { name: 'Shop, copy 2', app: 'shop', kind: 'ship', memory: 2, about: 'What visitors see.' },
+  shop3: { name: 'Shop, copy 3', app: 'shop', kind: 'ship', memory: 2, about: 'What visitors see.' },
+  search: { name: 'Search', kind: 'check', memory: 3, about: 'Finds products.' },
+  pictures: { name: 'Pictures', kind: 'check', memory: 3, about: 'Makes photos smaller.' },
+  mail: { name: 'Mail', kind: 'check', memory: 1, about: 'Sends the receipts.' },
+  reports: { name: 'Reports', kind: 'check', memory: 1, about: 'Adds up the day, every night.' },
+}
+// Settings go on the Reports pod.
+const settings = {
+  honest: { name: 'Ask for 4 GB', kind: 'make', about: 'Reserves what Reports really uses at night.' },
+  limit: { name: 'Set a limit', kind: 'make', about: 'Never gets more than it asked for.' },
+}
+const NIGHT = 4 // What Reports really uses at night.
+const blocks = { ...pods, ...settings }
+
+const big = (id) => ({ id, name: `Server ${id}`, memory: 8, price: 40 })
+const small = (id) => ({ id, name: `Server ${id}`, memory: 4, price: 20 })
+const base = ['database', 'shop1', 'shop2', 'shop3', 'search', 'pictures', 'mail']
+
+const orders = [
+  { id: 'fit', name: 'Make it fit', text: 'Six pods and two servers. There’s almost no room to spare, so pack well.', pods: ['database', 'shop1', 'shop2', 'search', 'pictures', 'mail'], servers: [big('A'), big('B')], goals: ['runs'] },
+  { id: 'spread', name: 'Spread out', text: 'Last month one server failed, and all copies of the shop were on it. Visitors should always have at least two copies left.', pods: base, servers: [big('A'), big('B'), big('C')], goals: ['runs', 'copies'] },
+  { id: 'room', name: 'Room to move', text: 'When a server fails, everything on it must find a new place. You may rent more servers, but not too many.', pods: base, servers: [big('A'), big('B'), big('C'), small('D'), big('E')], rented: ['A', 'B', 'C'], goals: ['runs', 'copies', 'back', 'cost'], budget: 140 },
+  { id: 'greedy', name: 'The hungry pod', text: 'Reports asks for 1 GB, but at night it uses 4. Last week it also had a bug, took all the memory, and the whole server got stuck.', pods: [...base, 'reports'], settings: true, servers: [big('A'), big('B'), big('C')], goals: ['runs', 'copies', 'night', 'bug'] },
+  { id: 'budget', name: 'Big or small', text: 'Everything at once now, for as little money as possible. Small servers cost half as much as big ones. Which would you rather lose?', pods: [...base, 'reports'], settings: true, servers: [big('A'), big('B'), big('C'), small('D'), small('E'), small('F'), small('G'), small('H'), small('I')], rented: ['A', 'B', 'C'], goals: ['runs', 'copies', 'back', 'night', 'bug', 'cost'], budget: 160 },
+  { id: 'free', name: 'Free play', text: 'All pods, many servers and no goals. How few servers can you get away with? And what happens then?', pods: [...base, 'reports'], settings: true, servers: [big('A'), big('B'), big('C'), big('D'), small('E'), small('F'), small('G'), small('H')], rented: ['A', 'B'], goals: [] },
+]
+
+const solved = solvedOrders('cluster-solved')
+let order = orders[0]
+let placed = new Map() // Pod → server, or setting → "settings".
+let rented = new Set(order.servers.map((s) => s.id))
+let picked = null
+let busy = false
+let last = null // Results of the latest test, until something moves.
+let scene = null // What the map shows during a test: { map, dark, moved, waiting, stuck }.
+
+const memoryOf = (key, map) => (key === 'reports' && map.has('honest') ? NIGHT : pods[key].memory)
+const podsOn = (map, id) => [...map].filter(([key, at]) => pods[key] && at === id).map(([key]) => key)
+const freeOn = (map, server) => server.memory - podsOn(map, server.id).reduce((sum, key) => sum + memoryOf(key, map), 0)
+const active = (rules, rent) => rules.servers.filter((s) => rent.has(s.id))
+const price = (rules, rent) => active(rules, rent).reduce((sum, s) => sum + s.price, 0)
+const names = (keys) => keys.map((key) => pods[key].name).join(' and ')
+
+/** A server fails. Its pods go to the server with the most room, or wait if none has enough. */
+function lose(map, servers, dead) {
+  const after = new Map(map)
+  const homeless = Object.keys(pods).filter((key) => map.get(key) === dead.id)
+  const waiting = []
+  homeless.forEach((key) => after.delete(key))
+  const copies = [...after.keys()].filter((key) => pods[key]?.app === 'shop').length
+  for (const key of homeless) {
+    const best = servers.filter((s) => s !== dead && freeOn(after, s) >= memoryOf(key, after)).sort((a, b) => freeOn(after, b) - freeOn(after, a))[0]
+    if (best) after.set(key, best.id)
+    else waiting.push(key)
+  }
+  return { after, waiting, copies, moved: homeless.filter((key) => !waiting.includes(key)) }
+}
+
+/** Runs every test of an order, and checks its goals. */
+function judge(rules, map, rent) {
+  const servers = active(rules, rent)
+  const wants = (goal) => !rules.goals.length || rules.goals.includes(goal)
+  const left = rules.pods.filter((key) => !map.has(key))
+  const steps = [{ name: 'Everything starts', ok: !left.length, text: left.length ? `${count(left.length, 'pod')} without a server` : 'All pods run' }]
+  const losses = wants('copies') || wants('back') ? servers.map((server) => ({ server, ...lose(map, servers, server) })) : []
+  const most = rules.pods.filter((key) => pods[key].app === 'shop').length
+  for (const loss of losses) {
+    const few = wants('copies') && loss.copies < Math.min(2, most)
+    const stuck = wants('back') && loss.waiting.length
+    const text = few ? (loss.copies ? 'Only 1 copy of the shop is left' : 'The shop is gone')
+      : stuck ? `No room for ${names(loss.waiting)}`
+      : !podsOn(map, loss.server.id).length ? 'Nothing was running on it'
+      : wants('back') ? 'Everything found a new place' : `${count(loss.copies, 'copy').replace('copys', 'copies')} of the shop still run`
+    steps.push({ name: `${loss.server.name} fails`, ok: !few && !stuck, text, loss, few })
+  }
+  const home = servers.find((s) => s.id === map.get('reports'))
+  const honest = map.has('honest')
+  const limit = map.has('limit')
+  let night = null
+  let bug = null
+  if (rules.settings) {
+    const fits = home && freeOn(map, home) + memoryOf('reports', map) >= NIGHT
+    night = !home ? { ok: false, text: 'Reports isn’t running' }
+      : honest ? { ok: true, text: 'Done by morning' }
+      : limit ? { ok: false, text: 'It hit its limit, and started over all night', why: 'With a limit of 1 GB, Reports can never finish. It needs to ask for what it uses.' }
+      : fits ? { ok: false, text: 'It worked, but only by luck', why: 'There happened to be room for Reports. But it asked for only 1 GB, so Kubernetes can give the rest to another pod any day.' }
+      : { ok: false, text: `${home.name} ran out of memory`, why: 'Reports asked for 1 GB and used 4, and its server had no more room. How can it be sure of its memory?' }
+    bug = !home ? { ok: false, text: 'Reports isn’t running' }
+      : limit ? { ok: true, text: 'Reports was stopped, its neighbours didn’t notice' }
+      : { ok: false, text: `Everything on ${home.name} got stuck`, why: 'Nothing stopped Reports from taking all the memory, so its neighbours suffered too.' }
+    steps.push({ name: 'Night: Reports adds up the day', ...night, home }, { name: 'Reports has a bug and wants everything', ...bug, home })
+  }
+  const few = steps.find((step) => step.few)
+  const stuck = losses.find((loss) => loss.waiting.length)
+  const all = {
+    runs: { text: 'Every pod has a server', ok: !left.length, why: `${names(left.slice(0, 2))} ${left.length > 1 ? 'have' : 'has'} no server yet. Try another way to pack them.` },
+    copies: { text: 'At least 2 copies of the shop survive any failure', ok: !few, why: few && `When ${few.loss.server.name} fails, ${few.loss.copies ? 'only 1 copy' : 'no copy'} of the shop is left. Where are the copies?` },
+    back: { text: 'After a failure, everything runs again', ok: !stuck, why: stuck && `When ${stuck.server.name} fails, ${names(stuck.waiting)} can’t go anywhere. Is there a big enough gap on one of the others?` },
+    night: { text: 'Reports is sure of its memory at night', ok: night?.ok, why: night?.why },
+    bug: { text: 'A bug in Reports can’t hurt its neighbours', ok: bug?.ok, why: bug?.why },
+    cost: { text: `At most €${rules.budget} a month`, ok: price(rules, rent) <= rules.budget, why: `This costs €${price(rules, rent)} a month, and the budget is €${rules.budget}. Which servers could you do without?` },
+  }
+  const goals = rules.goals.map((id) => ({ ...all[id] }))
+  // With pods missing, the other goals mean nothing.
+  if (goals.length && !goals[0].ok) goals.forEach((goal) => { goal.ok = false })
+  return { steps, goals, solved: goals.every((goal) => goal.ok) }
+}
+
+/** Why the picked block can't go somewhere, or an empty text if it can. */
+function problem(key, where) {
+  if (settings[key]) {
+    if (where !== 'settings') return 'no'
+    const home = order.servers.find((s) => s.id === placed.get('reports'))
+    return key === 'honest' && !placed.has('honest') && home && freeOn(placed, home) < NIGHT - pods.reports.memory ? `Reports needs 3 GB more, and ${home.name} is too full. Make room first.` : ''
+  }
+  const server = order.servers.find((s) => s.id === where)
+  if (!server || !rented.has(where)) return 'no'
+  return freeOn(placed, server) + (placed.get(key) === where ? memoryOf(key, placed) : 0) >= memoryOf(key, placed) ? '' : 'full'
+}
+
+function place(where) {
+  const key = picked
+  placed.set(key, where)
+  changed(key)
+}
+
+function takeOut() {
+  const key = picked
+  placed.delete(key)
+  changed(key)
+}
+
+function changed(focus) {
+  picked = null
+  last = null
+  $('#result').textContent = ''
+  $('#nextOrder').hidden = true
+  draw()
+  if (focus) $(`[data-block="${focus}"]`)?.focus({ preventScroll: true })
+}
+
+function pick(key) {
+  picked = picked === key ? null : key
+  draw()
+  $(`[data-block="${key}"]`).focus({ preventScroll: true })
+}
+
+function find(under) {
+  const area = under.closest('[data-place]')
+  if (!area) return under.closest('#blocks')
+  return problem(picked, area.dataset.place) ? null : area.querySelector('.slot')
+}
+
+function drop(target) {
+  if (target?.matches('.slot')) return place(target.dataset.at)
+  if (target && placed.has(picked)) return takeOut()
+  picked = null
+  draw()
+}
+
+function blockButton(key, onMap) {
+  const block = blocks[key]
+  const button = el('button', `block ${block.kind}`)
+  const memory = pods[key] && memoryOf(key, placed)
+  button.dataset.block = key
+  button.disabled = busy
+  button.setAttribute('aria-pressed', picked === key)
+  button.append(el('strong', '', block.name), el('span', 'minutes', memory ? `${memory} GB` : ''))
+  if (!onMap) button.append(el('span', 'does', block.about))
+  if (onMap && memory) button.style.setProperty('--gb', memory)
+  button.addEventListener('click', () => pick(key))
+  draggable(button, { start: () => { picked = key; draw() }, find, drop })
+  return button
+}
+
+function slotButton(where, text, label) {
+  const slot = el('button', 'slot', text)
+  slot.dataset.at = where
+  slot.disabled = !picked || busy || !!problem(picked, where)
+  slot.setAttribute('aria-label', label)
+  slot.addEventListener('click', () => place(where))
+  return slot
+}
+
+function serverBox(server) {
+  const box = el('section', 'server-frame')
+  const top = el('div', 'top')
+  top.append(el('strong', '', server.name))
+  if (order.rented) {
+    const rent = el('button', 'rent', rented.has(server.id) ? 'Give back' : `Rent, €${server.price}`)
+    rent.disabled = busy
+    rent.setAttribute('aria-label', `${rented.has(server.id) ? 'Give back' : `Rent for €${server.price}`}: ${server.name}`)
+    rent.addEventListener('click', () => {
+      if (rented.delete(server.id)) podsOn(placed, server.id).forEach((key) => placed.delete(key))
+      else rented.add(server.id)
+      changed()
+      $(`[data-server="${server.id}"] .rent`).focus({ preventScroll: true })
+    })
+    top.append(rent)
+  }
+  box.dataset.server = server.id
+  box.append(top)
+  const inside = el('div', 'inside')
+  inside.style.setProperty('--gb', server.memory)
+  if (rented.has(server.id)) {
+    const map = scene?.map || placed
+    const free = freeOn(map, server)
+    inside.dataset.place = server.id
+    inside.append(...podsOn(map, server.id).map((key) => {
+      const button = blockButton(key, true)
+      if (scene?.moved?.includes(key)) button.classList.add('passed')
+      if (scene?.stuck?.includes(key)) button.classList.add('stopped')
+      return button
+    }))
+    if (free > 0) {
+      const slot = slotButton(server.id, `${free} GB free`, `Put it on ${server.name}, ${free} GB free`)
+      slot.style.setProperty('--gb', free)
+      inside.append(slot)
+    }
+    box.classList.toggle('dark', scene?.dark === server.id)
+  } else {
+    box.classList.add('unused')
+    inside.append(el('span', 'soft small', `${server.memory} GB, not rented`))
+  }
+  box.append(inside)
+  return box
+}
+
+function draw() {
+  const done = solved.read()
+  $('#orders').replaceChildren(...orders.map((o) => {
+    const button = el('button', '', (done.includes(o.id) ? '✓ ' : '') + o.name)
+    button.setAttribute('aria-pressed', o === order)
+    button.disabled = busy
+    button.addEventListener('click', () => { open(o); $('#orders [aria-pressed="true"]').focus() })
+    return button
+  }))
+  $('#orderName').textContent = order.name
+  $('#orderText').textContent = order.text
+
+  const mine = [...order.pods, ...(order.settings ? Object.keys(settings) : [])]
+  const left = mine.filter((key) => !placed.has(key))
+  $('#blocks').replaceChildren(...(left.length ? left.map((key) => blockButton(key)) : [el('p', 'soft', 'Everything has a place.')]))
+  drawMap()
+
+  const block = picked && blocks[picked]
+  const room = picked && (settings[picked] ? problem(picked, 'settings') : active(order, rented).some((s) => !problem(picked, s.id)) ? '' : 'No server has enough room for it now.')
+  const text = !picked ? 'Drag a block to a server, or click it and then click a place.'
+    : `${block.name}: ${block.about} ${room || (settings[picked] ? 'Now click the place under “Settings for Reports”.' : `It needs ${memoryOf(picked, placed)} GB. Now choose a server.`)}`
+  if ($('#picked').textContent !== text) $('#picked').textContent = text
+  $('#out').hidden = !picked || !placed.has(picked)
+  $('#cancel').hidden = !picked
+  $('#send').disabled = $('#empty').disabled = busy || !placed.size
+  $('#code').textContent = file()
+  drawResults()
+}
+
+function drawMap() {
+  const farm = el('div', 'farm')
+  farm.append(...order.servers.map(serverBox))
+  const parts = [farm]
+  if (scene?.waiting?.length) parts.push(el('p', 'waitingpods', `Waiting for room: ${names(scene.waiting)}`))
+  if (order.settings) {
+    const area = el('div', 'area')
+    area.dataset.place = 'settings'
+    area.append(el('div', 'small', 'Settings for Reports'), ...Object.keys(settings).filter((key) => placed.has(key)).map((key) => blockButton(key, true)), slotButton('settings', '+', 'Put it on Reports'))
+    parts.unshift(area)
+  }
+  $('#board').replaceChildren(...parts)
+  $('#board').classList.toggle('picking', !!picked)
+}
+
+function drawResults(shown = Infinity) {
+  const now = last || judge(order, new Map(), rented)
+  $('#goals').hidden = !order.goals.length
+  const finished = last && shown === Infinity
+  $('#goals').replaceChildren(...now.goals.map(({ text, ok }) => el('li', finished && ok ? 'done' : '', `${finished && ok ? '✓' : '○'} ${text}`)))
+  const rows = now.steps.map((step, i) => {
+    const seen = last && i < shown
+    const row = el('div', `node still ${seen ? (step.ok ? 'ok' : 'bad') : ''}`)
+    row.append(el('strong', '', step.name), el('span', 'state', seen ? step.text : 'Not tested yet'))
+    return row
+  })
+  if (order.rented) {
+    const money = el('div', 'node still')
+    money.append(el('strong', '', 'Price'), el('span', 'state', `€${price(order, rented)} a month`))
+    rows.push(money)
+  }
+  $('#tests').replaceChildren(...rows)
+}
+
+function file() {
+  const apps = [...new Set(order.pods.filter((key) => placed.has(key)).map((key) => pods[key].app || key))]
+  if (!apps.length) return '# Your rules appear here\n# as you place pods.'
+  return apps.map((app) => {
+    const mine = order.pods.filter((key) => placed.has(key) && (pods[key].app || key) === app)
+    const memory = memoryOf(mine[0], placed)
+    const apart = mine.length > 1 && new Set(mine.map((key) => placed.get(key))).size === mine.length
+    const lines = [`kind: ${app === 'database' ? 'StatefulSet' : 'Deployment'}`, 'metadata:', `  name: ${app}`, 'spec:', `  replicas: ${mine.length}`, '  template:', '    spec:']
+    if (apart) lines.push('      topologySpreadConstraints:', '        - maxSkew: 1', '          topologyKey: kubernetes.io/hostname', '          whenUnsatisfiable: DoNotSchedule', '          labelSelector:', '            matchLabels:', `              app: ${app}`)
+    lines.push('      containers:', `        - name: ${app}`, '          resources:', '            requests:', `              memory: ${memory}Gi`)
+    if (app === 'reports' && placed.has('limit')) lines.push('            limits:', `              memory: ${memory}Gi`)
+    return lines.join('\n')
+  }).join('\n---\n')
+}
+
+async function send() {
+  picked = null
+  busy = true
+  last = null
+  $('#result').className = 'result'
+  $('#result').textContent = 'Testing…'
+  $('#nextOrder').hidden = true
+  draw()
+  const now = judge(order, placed, rented)
+  last = now
+  const pace = now.steps.length > 6 ? 0.6 : 1 // More servers, shorter pauses.
+  for (const [i, step] of now.steps.entries()) {
+    drawResults(i)
+    $('#result').textContent = `${step.name}…`
+    if (step.loss) {
+      scene = { map: placed, dark: step.loss.server.id }
+      drawMap()
+      await sleep(650 * pace)
+      scene = { map: step.loss.after, dark: step.loss.server.id, moved: step.loss.moved, waiting: step.loss.waiting }
+      drawMap()
+      await sleep(850 * pace)
+    } else {
+      if (step.home) scene = { map: placed, [step.ok ? 'moved' : 'stuck']: step.ok || placed.has('limit') ? ['reports'] : podsOn(placed, step.home.id) }
+      drawMap()
+      await sleep(700 * pace)
+    }
+    scene = null
+  }
+  busy = false
+  draw() // Keeps the results, because nothing moved.
+  const wrong = now.goals.find((goal) => !goal.ok)
+  const bad = now.steps.filter((step) => !step.ok).length
+  $('#result').textContent = wrong ? wrong.why
+    : order.goals.length ? (order.rented ? `Solved, for €${price(order, rented)} a month!` : 'Solved!')
+    : bad ? `${count(bad, 'thing')} went wrong. See below what happened.` : 'Nothing went wrong. That’s a solid cluster.'
+  const fine = order.goals.length ? now.solved : !bad
+  $('#result').className = `result ${fine ? 'won' : 'lost'}`
+  if (now.solved && order.goals.length) {
+    solved.add(order.id)
+    $('#nextOrder').hidden = false
+    $('#orders [aria-pressed="true"]').textContent = `✓ ${order.name}`
+  }
+  $('#send').focus({ preventScroll: true })
+}
+
+/** Opens an order. Pods stay where they are if that server is still there and has room. */
+function open(next) {
+  const before = placed
+  order = next
+  rented = new Set(order.rented || order.servers.map((s) => s.id))
+  placed = new Map()
+  for (const [key, at] of before) {
+    if (settings[key] ? order.settings : order.pods.includes(key) && !problem(key, at)) placed.set(key, at)
+  }
+  changed()
+}
+
+$('#out').addEventListener('click', takeOut)
+$('#cancel').addEventListener('click', () => pick(picked))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && picked) pick(picked) })
+$('#send').addEventListener('click', send)
+$('#empty').addEventListener('click', () => {
+  placed.clear()
+  rented = new Set(order.rented || order.servers.map((s) => s.id))
+  changed()
+})
+$('#nextOrder').addEventListener('click', () => {
+  open(orders[orders.indexOf(order) + 1])
+  $('.orders').scrollIntoView({ block: 'start' })
+  $('#orders [aria-pressed="true"]').focus({ preventScroll: true })
+})
+draw()
+</script>
+</body>
+</html>

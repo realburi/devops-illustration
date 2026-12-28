@@ -16,6 +16,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
 | [Build a pipeline](https://devops.bburi.dev/pipeline.html) | Snap blocks together, and see which bad changes get through |
 | [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version. Ends with a challenge |
+| [Fill a cluster](https://devops.bburi.dev/cluster.html) | Fit pods onto servers, then lose one |
 | [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem, see which alert fires, and find the cause in the logs |

@@ -50,6 +50,9 @@
     <pre class="console" id="console" role="log" aria-label="Events" tabindex="0"></pre>
   </div>
   <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
+  <section class="panel challenge"><h2>Fill your own cluster</h2>
+    <p class="soft">Fit pods onto servers, then lose a server and see what still runs.</p>
+    <div class="actions"><a class="button" href="cluster.html">Start building</a></div></section>
   <section class="lesson"><h2>What to notice</h2>
     <p>Nobody tells Kubernetes to replace a pod. It keeps comparing what you asked for with what is running, and fixes the difference.</p>
     <p>A new version is rolled out one pod at a time, and an old pod is removed only when a new one is ready. So a broken version gets stuck, while the old one keeps serving visitors.</p>
