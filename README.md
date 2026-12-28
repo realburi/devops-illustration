@@ -12,9 +12,9 @@ Small interactive simulations of how software gets from code to running servers.
 | [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
 | [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
-| [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version |
-| [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one |
-| [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down |
+| [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version. Ends with a challenge |
+| [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
+| [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem, see which alert fires, and find the cause in the logs |
 | [On call](https://devops.bburi.dev/on-call.html) | A game: twelve incidents in three shifts, from your first day to the night shift |
 

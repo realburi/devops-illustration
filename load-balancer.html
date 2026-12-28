@@ -52,6 +52,7 @@
   <p id="about" class="soft" style="min-height:3.2em"></p>
   <div class="lb"><div class="box">Load balancer</div><div class="lanes" id="lanes"></div></div>
   <p class="soft small" style="margin-top:1rem">Each circle is a request, and its letter is the visitor who sent it. <span id="lost"></span></p>
+  <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
   <h2 style="margin-top:2.5rem">Average wait per method</h2>
   <p class="soft">Try each method for a few seconds to compare them. This starts over when you change the speed or the servers.</p>
   <dl class="compare" id="compare"></dl>
@@ -78,6 +79,7 @@ let lost = 0
 let timer = null
 const CHECK = 3000 // Time until a health check notices a change.
 const waits = {} // Method → total wait and number of answers.
+let recent = [] // Waits of the latest answers, for the challenge.
 
 const lowest = (list, score) => list.reduce((best, s) => (score(s) < score(best) ? s : best))
 const methods = {
@@ -158,6 +160,7 @@ function send() {
     server.active = server.active.filter((r) => r !== request)
     server.served++
     server.average = server.average * 0.8 + time * 0.2
+    recent.push(time)
     if (round === waits.round) { waits[method].total += time; waits[method].count++ }
     draw()
   }, 500 + time)
@@ -206,11 +209,54 @@ $('#rate').addEventListener('input', () => {
   drawWaits()
   if (timer) start()
 })
-$('#method').addEventListener('change', () => { $('#about').textContent = about[$('#method').value] })
+$('#method').addEventListener('change', () => {
+  $('#about').textContent = about[$('#method').value]
+  recent = []
+})
 $('#about').textContent = about.roundRobin
 resetWaits()
 draw()
 start()
+
+const lock = (on) => { $('#rate').disabled = $('#toggle').disabled = on }
+challenge({
+  title: 'the slow server',
+  text: 'It’s a busy day, and you can’t replace server 3 before tomorrow. Bring the average wait below 0.8 seconds, without losing a single request.',
+  hints: [
+    'Watch the circles inside each server. Which server should get fewer of them?',
+    'Counting unfinished requests helps, but it treats a fast and a slow server the same. Which method also looks at speed?',
+  ],
+  begin() {
+    for (const s of servers) {
+      clearTimeout(s.check)
+      Object.assign(s, { up: true, trusted: true, active: [], served: 0, average: s.speed })
+    }
+    lost = 0
+    turn = -1
+    $('#rate').value = 8
+    $('#rate').dispatchEvent(new Event('input'))
+    $('#method').value = 'roundRobin'
+    $('#method').dispatchEvent(new Event('change'))
+    lock(true)
+    draw()
+    start()
+  },
+  finish: () => lock(false),
+  check() {
+    // The first answers all come from the fast server, so they say little.
+    const measured = recent.length >= 70
+    const wait = recent.slice(-50).reduce((sum, t) => sum + t, 0) / 50 / 1000
+    const fast = measured && wait < 0.8
+    return {
+      goals: [
+        [`Average wait below 0.8 s: ${measured ? `now ${wait.toFixed(2)} s` : `measuring, ${recent.length} of 70`}`, fast],
+        ['No request lost', !lost],
+      ],
+      lost: lost && 'You lost a request. Until a health check notices that a server is down, the load balancer keeps sending visitors there.',
+      won: fast && 'Least response time gives the slow server only a little work, so it still helps without holding everyone up.',
+    }
+  },
+})
 </script>
 </body>
 </html>

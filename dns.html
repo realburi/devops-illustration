@@ -63,6 +63,7 @@
   <div class="controls" style="margin-top:.75rem"><label>Keep answers for <input type="range" id="ttl" min="4" max="30" value="12"> <output id="ttlValue">12 s</output></label></div>
   <p id="summary" style="margin-bottom:1rem"></p>
   <div class="boxes" id="visitors"></div>
+  <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
     <p>After you change the record, some visitors still go to the old server until their saved answer expires. That is why you keep the old server running for a while. The time to keep an answer is called the TTL, and it’s usually between a few minutes and a day.</p>
     <p>“This name doesn’t exist” is saved too. If you visit a new address before its record exists, it can keep failing for you after everyone else can open it.</p>
@@ -172,6 +173,45 @@ steps.forEach((_, i) => show(i, '', 'Waiting'))
 visitors.forEach((visitor, i) => { visitor.saved = { to: 'old', until: Date.now() + (ttl() * 1000 * (i + 1)) / visitors.length } })
 tick()
 setInterval(tick, 250)
+
+let began = 0
+challenge({
+  title: 'moving day',
+  text: 'Move everyone to the new server, then turn the old one off. Nobody may see an error. The new server was set up in a hurry, so look before you start.',
+  hints: [
+    'Would the new server pass every step of a visit today? Check its settings before you send anyone there.',
+    'Changing the record doesn’t reach everyone at once. Wait until nobody uses the old server before you turn it off.',
+  ],
+  begin() {
+    $('#record').value = 'old'
+    $('#certificate').value = 'name'
+    $('#oldOn').checked = true
+    $('#ttl').value = 20
+    $('#ttl').dispatchEvent(new Event('input'))
+    you.saved = null
+    began = Date.now()
+    visitors.forEach((v, i) => { v.saved = { to: 'old', until: began + (ttl() * 1000 * (i + 1)) / visitors.length } })
+    tick()
+  },
+  check() {
+    const moved = visitors.filter((v) => v.saved.to === 'new').length
+    const off = !$('#oldOn').checked
+    const unlucky = visitors.find((v) => problem(v.saved.to))
+    return {
+      goals: [
+        [`Visitors on the new server: ${moved} of ${visitors.length}`, moved === visitors.length],
+        ['The old server is off', off],
+        ['Nobody saw an error', !unlucky],
+      ],
+      lost: unlucky && {
+        none: `${unlucky.name} couldn’t find the site, because the record was gone.`,
+        old: `${unlucky.name} still had the old address saved, and nobody answered there.`,
+        new: `${unlucky.name} got a security warning, because the new server’s certificate wasn’t right.`,
+      }[unlucky.saved.to],
+      won: moved === visitors.length && off && `It took ${Math.round((Date.now() - began) / 1000)} seconds. Real teams lower the time to keep answers a day before a move, so everyone follows quickly.`,
+    }
+  },
+})
 </script>
 </body>
 </html>

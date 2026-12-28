@@ -49,6 +49,7 @@
     <section class="panel"><h2>deployment.yaml</h2><pre class="code" id="yaml" tabindex="0"></pre></section>
     <pre class="console" id="console" role="log" aria-label="Events" tabindex="0"></pre>
   </div>
+  <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
     <p>Nobody tells Kubernetes to replace a pod. It keeps comparing what you asked for with what is running, and fixes the difference.</p>
     <p>A new version is rolled out one pod at a time, and an old pod is removed only when a new one is ready. So a broken version gets stuck, while the old one keeps serving visitors.</p>
@@ -237,6 +238,61 @@ $('#replicas').addEventListener('input', () => {
 })
 tick()
 setInterval(tick, 300)
+
+const UPDATE = 4000 // How long a server must be off to install its updates.
+challenge({
+  title: 'maintenance night',
+  text: 'All three servers need an update, and a new version of the website is waiting too. A server is updated once it has been off for 4 seconds. Two pods must be ready at all times, or visitors have to wait.',
+  hints: [
+    'After a server comes back, look where the pods are. Kubernetes doesn’t move them back by itself.',
+    'You could run more copies tonight, so that losing one server hurts less.',
+  ],
+  begin() {
+    pods.forEach((p) => p.node.remove())
+    pods = []
+    sets.clear()
+    sets.set(1, 3)
+    brokenVersions.clear()
+    version = latest = 1
+    previous = null
+    rolling = false
+    wanted = 3
+    $('#replicas').value = 3
+    $('#replicasValue').textContent = 3
+    $('#undo').disabled = true
+    for (const m of machines) {
+      Object.assign(m, { up: true, updated: false, offSince: 0 })
+      m.button.textContent = 'Turn off'
+      m.box.classList.remove('off')
+    }
+    out.replaceChildren()
+    tick()
+    pods.forEach((p) => setState(p, 'ready'))
+    status()
+  },
+  check() {
+    for (const m of machines) {
+      if (m.up) m.offSince = 0
+      else m.offSince ||= Date.now()
+      if (m.updated || m.up || Date.now() - m.offSince < UPDATE) continue
+      m.updated = true
+      log(out, `${m.name} is updated, you can turn it on again`, 'ok')
+    }
+    const updated = machines.filter((m) => m.updated).length
+    const on = machines.every((m) => m.up)
+    const released = version > 1 && sets.size === 1 && ready(version).length === wanted
+    const n = ready().length
+    return {
+      goals: [
+        [`Updated (4 s off) and on again: ${machines.filter((m) => m.updated && m.up).length} of 3`, updated === 3 && on],
+        ['A new version runs everywhere', released],
+        [`At least 2 pods ready: now ${n}`, n >= 2],
+      ],
+      lost: n < 2 && `Only ${n} ${n === 1 ? 'pod was' : 'pods were'} ready. Too many of your pods were in one place, or too few were running.`,
+      won: updated === 3 && on && released && 'Every server is updated, the new version is out, and visitors noticed nothing.',
+    }
+  },
+})
 </script>
 </body>
 </html>
