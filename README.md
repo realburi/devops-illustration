@@ -20,7 +20,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem, see which alert fires, and find the cause in the logs |
-| [On call](https://devops.bburi.dev/on-call.html) | A game: twelve incidents in three shifts, from your first day to the night shift |
+| [On call](https://devops.bburi.dev/on-call.html) | A game: sixteen incidents in five shifts, from your first day to a surprise shift |
 
 Everything is simulated in the browser. Nothing connects to a real server.
 

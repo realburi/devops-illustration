@@ -80,12 +80,19 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 
 /* Home: one line from the first server to the alerts */
 .path { margin-top: 3rem; list-style: none; }
-.path li { position: relative; padding: 0 0 2.25rem 3.75rem; counter-increment: step; }
+.path li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem 2.5rem; align-items: start; padding: 0 0 2.5rem 3.75rem; counter-increment: step; }
 .path li::before { content: counter(step); position: absolute; left: 0; top: 0; z-index: 1; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border: 2px solid var(--blue); border-radius: 50%; background: var(--bg); color: var(--blue); font-weight: 600; }
-.path li:not(:last-child)::after { content: ''; position: absolute; left: calc(1.125rem - 1px); top: 2.25rem; bottom: 0; width: 2px; background: var(--line); }
-.path a { color: var(--ink); font-size: 1.375rem; font-weight: 600; text-decoration-color: var(--line); }
-.path a:hover { color: var(--blue); text-decoration-color: currentColor; }
-.path p { max-width: 38rem; margin-top: .25rem; color: var(--soft); }
+.path li::after { content: ''; position: absolute; left: calc(1.125rem - 1px); top: 2.25rem; bottom: 0; width: 2px; background: var(--line); }
+.path h2 a { color: var(--ink); text-decoration-color: var(--line); }
+.path h2 a:hover { color: var(--blue); text-decoration-color: currentColor; }
+.path p { max-width: 34rem; margin-top: .25rem; color: var(--soft); }
+.try { display: grid; gap: .6rem; justify-items: start; }
+.try .block { width: 100%; margin-top: 7px; text-decoration: none; cursor: pointer; }
+.dare { padding-block: .3rem; font-weight: 500; }
+.finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2.5rem; padding: 1.75rem; border-radius: 8px; background: light-dark(#182230, #202b3a); color: #e6ebf2; }
+.finish > div:first-child { flex: 1 1 24rem; }
+.finish p { max-width: 40rem; margin-top: .4rem; color: #b8c3d2; }
+.finish .button { background: #8aacff; color: #10161e; }
 
 /* Infrastructure as code */
 .cloud { display: grid; gap: .75rem; }
@@ -162,7 +169,7 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .stages.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* Challenge: stays in view at the bottom while it runs */
-.challenge { margin-top: 2rem; border: 2px solid var(--blue); }
+.challenge { margin-top: 2rem; scroll-margin-top: 1rem; border: 2px solid var(--blue); }
 .challenge > h2 { font-size: 1.375rem; margin-bottom: .35rem; }
 .challenge > p { max-width: 46rem; }
 .challenge .actions { margin-top: 1rem; }
@@ -213,7 +220,6 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .picking .slot, .slot.over { border-color: var(--blue); color: var(--blue); }
 .slot.over { background: color-mix(in srgb, var(--blue) 18%, transparent); }
 #blocks.over { outline: 2px dashed var(--blue); outline-offset: 6px; }
-.path p a { font-size: inherit; font-weight: inherit; color: var(--blue); text-decoration-color: currentColor; }
 
 /* Build an image: one stack of blocks */
 .stackpage { align-items: start; }
@@ -291,6 +297,7 @@ h1:focus, h2:focus { outline: none; }
 .still { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; animation: none; }
 .changes { list-style: none; }
 .changes li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 1rem; padding-block: .7rem; border-top: 1px solid var(--line); }
+.changes.chat li { grid-template-columns: 7rem minmax(0, 1fr); }
 .fixes { display: grid; gap: .5rem; }
 .fixes button { text-align: left; }
 #message { min-height: 4.8em; margin-block: 1rem .5rem; }
@@ -320,6 +327,7 @@ summary { padding-block: .6rem; color: var(--blue); font-weight: 500; cursor: po
   .pods { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); min-height: 6.1rem; }
   .challenge.active { padding: .6rem .9rem; font-size: .9375rem; }
   .active .goals { display: block; }
+  .path li { grid-template-columns: minmax(0, 1fr); padding-left: 3.25rem; }
   .side { display: contents; } .buildbar { order: 1; }
   .board { flex-direction: column; }
   .step { flex: none; }

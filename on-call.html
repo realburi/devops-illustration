@@ -41,7 +41,8 @@
     <div class="shifts" id="shifts"></div>
     <div class="lesson"><h2>How it works</h2>
       <p>You get an alert and a message from a customer. The charts show what is wrong. Look around for the reason, then choose what to do.</p>
-      <p>The clock is running: one minute passes every two seconds. A wrong fix also takes time, so a good look around usually pays off. You can pause whenever you like.</p></div>
+      <p>The clock is running: one minute passes every two seconds. A wrong fix also takes time, so a good look around usually pays off. You can pause whenever you like.</p>
+      <p>Tell the customers what’s going on, but only if something really is wrong. After your first day, a silent status page means a call from your manager.</p></div>
   </section>
 
   <section id="game" hidden>
@@ -59,7 +60,7 @@
       <section class="panel"><h2>Do something</h2>
         <div class="fixes" id="fixes"></div>
         <p id="message" role="status"></p>
-        <button id="hint">Give me a hint</button></section>
+        <div class="actions"><button id="tell">Tell the customers</button><button id="hint">Give me a hint</button></div></section>
     </div>
     <section class="panel" id="review" hidden>
       <h2 id="reviewTitle" tabindex="-1"></h2>
@@ -102,6 +103,9 @@ const fixes = {
   block: { name: 'Block the busiest address', wrong: 'You blocked a normal customer, so you quickly let them back in.' },
   payment: { name: 'Switch to the backup payment provider', wrong: 'Payments go through the backup now, but nothing improved, so you switched back.' },
   ansible: { name: 'Run the Ansible playbook', wrong: 'Ansible says: changed=0. Every server is already set up correctly.' },
+  flag: { name: 'Switch off the newest feature', wrong: 'You switched it off and nothing improved, so you switched it on again.' },
+  cache: { name: 'Switch the page cache on', wrong: 'The cache was already on, so nothing changed.' },
+  monitoring: { name: 'Repair the monitoring', wrong: 'The monitoring works fine. The problem is real.' },
 }
 const pages = ['/', '/products', '/products/12', '/cart', '/about']
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
@@ -112,6 +116,7 @@ const fine = (server = any()) => [`${server}  GET ${pick(pages)} 200 ${Math.roun
 const servers = {
   web1: ['ok', 'Working, processor 34%'], web2: ['ok', 'Working, processor 36%'], web3: ['ok', 'Working, processor 33%'],
   worker1: ['ok', 'Working through the jobs'], database: ['ok', 'Working, processor 21%'],
+  cache: ['ok', 'Answers 9 of 10 page views'], monitoring: ['ok', 'Collecting numbers'],
 }
 const outside = { Name: ['ok', 'Points to the load balancer'], Certificate: ['ok', 'Valid for 61 more days'], Page: ['ok', 'Loads normally'] }
 
@@ -122,6 +127,7 @@ const incidents = [
     logs: () => [fine(), [`web1  POST /checkout 500`, 'bad'], ['web1  ERROR checkout.js:42 price is undefined', 'bad']],
     changes: ['13:58  v2.4.0 released: discount codes at checkout', '11:20  Newsletter sent to 8,000 readers', '09:45  web3 restarted after updates'],
     outside: { Page: ['ok', 'Home page loads normally'] },
+    chat: ['Support  Three people wrote to me about paying. Browsing is fine, they say.', 'Marketing  Could it be the newsletter? A lot of people clicked on it.'],
     hints: ['Which page is failing? The logs name it.', 'Only checkout fails, right after a release that changed checkout.'],
     cause: 'The new discount codes broke checkout. The tests didn’t try to pay without a code.',
     clue: 'The logs pointed at checkout.js, and the last release had changed checkout.',
@@ -135,6 +141,7 @@ const incidents = [
     servers: { web1: ['run', 'Working, processor 98%'], web2: ['run', 'Working, processor 97%'], web3: ['run', 'Working, processor 98%'] },
     outside: { Page: ['run', 'Loads, but very slowly'] },
     wrong: { remove: 'The other two got even slower, so you quickly put web2 back.' },
+    chat: ['Marketing  Did you see us on TV? What a moment!', 'Developer  I only changed a typo today. I don’t think it’s me.'],
     hints: ['Look at the number of requests. Is that normal?', 'All three servers are working, but each is completely busy.'],
     cause: 'The winter sale was on TV and almost three times as many visitors came. The servers couldn’t keep up.',
     clue: 'Requests went up first, and all servers were just as busy. The release only fixed a typo.',
@@ -147,6 +154,7 @@ const incidents = [
     changes: ['13:30  v2.4.1 released: new colours for the buttons', '09:00  Automatic certificate renewal failed, third time', '08:40  web2 restarted after updates'],
     servers: { web1: ['ok', 'Working, processor 3%'], web2: ['ok', 'Working, processor 3%'], web3: ['ok', 'Working, processor 2%'] },
     outside: { Certificate: ['bad', 'Expired at 14:00 today'], Page: ['bad', 'The browser refuses to load it'] },
+    chat: ['Support  People send me pictures of a big red warning.', 'Developer  I changed some button colours. Could red buttons look like a warning?'],
     hints: ['The servers are fine, but nobody reaches them. Look at the shop the way a visitor does.', 'The check from outside says the certificate expired.'],
     cause: 'The certificate expired at 14:00. Browsers blocked the shop, so visitors never got to the servers.',
     clue: 'Hardly any errors, but hardly any visitors either. Only the check from outside showed why.',
@@ -159,6 +167,7 @@ const incidents = [
     first: ['worker1  killed: out of memory', 'bad'],
     changes: ['13:25  Photo import started: 40,000 large images', '12:10  v2.4.1 released: new text on the contact page', '09:30  Newsletter sent to 8,000 readers'],
     servers: { worker1: ['bad', 'Stopped, ran out of memory'] },
+    chat: ['Support  The site works for me, but nobody gets their emails.', 'Photographer  My 40,000 photos are uploading. This is going well!'],
     hints: ['The website is fast and has no errors. What happens after someone pays?', 'Emails are sent by a background worker. Check whether it’s still running.'],
     cause: 'A big photo import used up all the memory, and the worker that also sends the emails was stopped.',
     clue: 'The website looked healthy and only the waiting jobs grew. The server list showed worker1 had stopped.',
@@ -172,6 +181,7 @@ const incidents = [
     servers: { web2: ['bad', 'Not responding at all'] },
     outside: { Page: ['bad', 'Fails about one time in three'] },
     wrong: { ansible: 'Ansible says: web2 is unreachable. It can’t repair a server it can’t connect to.' },
+    chat: ['Support  I reload the page and it works. Then I reload again and it doesn’t.', 'Developer  The new images are much smaller. They can’t be the problem.'],
     hints: ['One in three requests fails, and there are three web servers.', 'web2 doesn’t respond, but still gets visitors.'],
     cause: 'web2 died. Health checks had been turned off for maintenance, so the load balancer kept sending visitors to it.',
     clue: 'A third of the requests failed, and every failure named web2.',
@@ -184,6 +194,7 @@ const incidents = [
     changes: ['13:52  Someone changed settings in the cloud console by hand', '13:40  v2.4.1 released: faster product search', 'Dec 18  Infrastructure code last applied'],
     servers: { web1: ['run', 'Waiting for the database'], web2: ['run', 'Waiting for the database'], web3: ['run', 'Waiting for the database'], database: ['ok', 'Working, but gets no connections'] },
     outside: { Page: ['bad', 'Shows an error'] },
+    chat: ['Developer  Search was fine for ten minutes after my release. Then everything stopped.', 'New colleague  I tidied up some old network rules today. They looked unused.'],
     hints: ['All web servers fail in the same way. What do they all need?', 'The database works, but nothing can reach it. Someone changed settings by hand.'],
     cause: 'Someone changed the database firewall by hand and blocked the web servers. Applying the code put the right rule back.',
     clue: 'The database was healthy but got no connections, and settings had just been changed outside the code.',
@@ -200,6 +211,7 @@ const incidents = [
       fix: 'remove', text: 'Visitors are fine again, well done. But web2 is still broken. Find out why and fix it.',
       servers: { web2: ['bad', 'Still broken, but gets no visitors'] },
     },
+    chat: ['Developer  I only tried something on web2. I’m sure I put it back.', 'Support  Reloading helps, so I tell everyone to reload.'],
     hints: ['Only web2 fails, but it is still on and responding.', 'nginx on web2 uses the wrong port, and someone had logged in there. How do you put the right config back?'],
     cause: 'Someone changed the nginx config on web2 and used the wrong port. The playbook put the right config back.',
     clue: 'All errors came from web2, about a port the other servers don’t use, just after someone logged in.',
@@ -212,6 +224,7 @@ const incidents = [
     changes: ['13:57  DNS records tidied up', '12:30  v2.4.1 released: larger product photos', '09:00  Certificate renewed'],
     servers: { web1: ['ok', 'Working, processor 8%'], web2: ['ok', 'Working, processor 7%'], web3: ['ok', 'Working, processor 8%'] },
     outside: { Name: ['bad', 'Points to a server we switched off last year'], Certificate: ['bad', 'Can’t check it, no answer'], Page: ['bad', 'Doesn’t load'] },
+    chat: ['Support  It works here in the office, but not on my phone.', 'New colleague  I cleaned up a list of old names today. Very satisfying.'],
     hints: ['Some visitors still get in, but fewer and fewer. What do they need before they reach a server?', 'The check from outside says the name points to the wrong place.'],
     cause: 'During a clean-up, the shop’s name was pointed at an old server. Visitors with a saved answer could still get in, until it expired.',
     clue: 'It worked on one device and not on another, and the servers were fine. That often means DNS.',
@@ -228,6 +241,7 @@ const incidents = [
       fix: 'scale', text: 'With more servers it’s better for now. But their memory is filling up too. Find out why.',
       servers: { web1: ['run', 'Memory 71% and rising'], web2: ['run', 'Memory 68% and rising'], web3: ['run', 'Memory 74% and rising'], 'web4 to web6': ['run', 'Memory 40% and rising'] },
     },
+    chat: ['Developer  My release was fine for the first half hour, so it can’t be that.', 'Support  It gets slow, then it’s fast again, then slow.'],
     hints: ['The number of visitors is normal. What are the servers running out of?', 'Memory started filling up about an hour ago. What changed then?'],
     cause: 'The new version remembered every visitor and never forgot anyone. Memory filled up until each server was stopped and started again.',
     clue: 'The servers kept restarting, although there were no extra visitors. The trouble came an hour after the release, not right away.',
@@ -241,6 +255,7 @@ const incidents = [
     servers: { database: ['bad', 'Disk 100% full, can read but not save'] },
     outside: { Page: ['ok', 'Home page loads normally'] },
     wrong: { rollback: 'The old cart page has the same problem, so you put the new one back.' },
+    chat: ['Developer  The new cart page is mine. Should I be worried?', 'Support  Even changing an address fails, and that isn’t in the cart.'],
     hints: ['Looking works, saving doesn’t. Where does the shop save things?', 'The database says it has no space left.'],
     cause: 'Every night a backup was saved on the database server itself, until the disk was full. Nothing new could be saved.',
     clue: 'Only saving failed. The new cart page looked suspicious, but the errors came from the database.',
@@ -258,6 +273,7 @@ const incidents = [
       metrics: { requests: 375, latency: 210 },
       servers: { web1: ['ok', 'Working, processor 62%'], web2: ['ok', 'Working, processor 64%'], web3: ['ok', 'Working, processor 61%'], 'web4 to web6': ['ok', 'Working, processor 63%'] },
     },
+    chat: ['Marketing  So many visitors at night! Is our advert working?', 'Support  Orders are normal for this hour. Quiet, actually.'],
     hints: ['Three times the visitors, in the middle of the night. Read who they are in the logs.', 'One address tries to log in again and again.'],
     cause: 'One computer was trying thousands of passwords, and that kept all servers busy.',
     clue: 'It looked like a busy day, but nearly every request was a failed login from the same address.',
@@ -270,16 +286,80 @@ const incidents = [
     changes: ['01:50  v2.5.2 released: new text at checkout', '00:30  Nightly backup finished', 'Dec 20  Backup payment provider tested'],
     outside: { Page: ['ok', 'Home page loads normally'], 'Payment provider': ['bad', 'Its status page reports an outage'] },
     wrong: { rollback: 'With the old text, paying still fails, so you put the new one back.' },
+    chat: ['Developer  I changed one sentence at checkout. One sentence!', 'Support  A friend at another shop says they can’t take payments either.'],
     hints: ['Only paying fails. Read exactly who gives the error.', 'The payment provider says it’s unavailable. The check from outside confirms it.'],
     cause: 'The company that handles payments had an outage. Nothing in the shop itself was broken.',
     clue: 'The release touched checkout just before, but the error came from the payment provider.',
     prevent: 'Switch to the backup provider automatically, and tell customers that paying may take longer.', more: ['monitoring.html', 'Monitoring'],
   },
+  {
+    title: 'A release you can’t undo', fix: 'flag', alert: 'Failed requests are above 5%', customer: 'I can’t fill in my address. The map stays grey.',
+    metrics: { errors: 15 }, impact: 0.15,
+    logs: () => [fine(), [`${any()}  POST /address 500`, 'bad'], [`${any()}  ERROR map.js:17 no answer from the map service`, 'bad']],
+    changes: ['18:55  v2.6.0 released: pick your address on a map', '18:54  Database changed: addresses are now saved in a new way', '17:30  Sale prices are live'],
+    outside: { Page: ['ok', 'Home page loads normally'] },
+    wrong: { rollback: 'The old version can’t read the addresses in the changed database, so even more pages failed. You put the new one back.' },
+    chat: ['Developer  Oh no, that’s my map. It has its own switch, by the way.', 'Manager  Can’t we just go back to yesterday’s version?'],
+    hints: ['The new map is broken. But look at what else changed at the same time.', 'The old version doesn’t fit the changed database. Can you get rid of only the map?'],
+    cause: 'The new map on the address page didn’t work. The same release had changed the database, so the old version no longer fitted.',
+    clue: 'The database changed one minute before the release. That makes going back risky.',
+    prevent: 'Change the database in small steps that the old version can still read, and give new features a switch.', more: ['cicd.html', 'CI/CD'],
+  },
+  {
+    title: 'A false alarm', fix: 'monitoring', alert: 'Requests per second are below 40', customer: 'Just ordered a jumper. That was quick, thank you!',
+    metrics: { requests: 0, latency: 0, errors: 0, queue: 0 }, impact: 0,
+    logs: () => [[`${any()}  GET ${pick(pages)} 200 ${100 + Math.floor(Math.random() * 25)} ms`, 'soft'], [`${any()}  POST /checkout 200 ${130 + Math.floor(Math.random() * 25)} ms`, 'soft']],
+    changes: ['19:02  Monitoring updated to a new version', '18:30  v2.5.9 released: gift wrapping', '17:30  Sale prices are live'],
+    servers: { monitoring: ['bad', 'Stopped, collects nothing'] },
+    chat: ['Manager  The charts are at zero! Is the shop gone?', 'Support  It’s quiet here. No complaints at all.'],
+    hints: ['Every chart dropped to zero, even the response time. Do the logs agree?', 'The shop is fine. What draws the charts?'],
+    cause: 'Nothing was wrong with the shop. The monitoring stopped after an update, and no numbers looked like no visitors.',
+    clue: 'The logs were full of happy visitors, and even the customer was happy.',
+    prevent: 'Let a second, simple check watch the monitoring, and show missing numbers as missing, not as zero.', more: ['monitoring.html', 'Monitoring'],
+  },
+  {
+    title: 'A cache that was off', fix: 'cache', alert: 'Response time is above 500 ms', customer: 'I get there in the end, but every page takes ages.',
+    metrics: { requests: 170, latency: 1550, errors: 3 }, impact: 0.6,
+    logs: () => [fine(), [`${any()}  WARN page not in the cache, asking the database`, 'run'], ['database  WARN 240 questions are waiting', 'run']],
+    changes: ['19:01  Page cache switched off to test new prices', '18:20  v2.5.9 released: gift wrapping', '17:30  Sale prices are live'],
+    servers: { web1: ['ok', 'Waiting for the database, processor 22%'], web2: ['ok', 'Waiting for the database, processor 24%'], web3: ['ok', 'Waiting for the database, processor 21%'], database: ['run', 'Working, processor 100%'], cache: ['run', 'Answers 0 of 10 page views'] },
+    outside: { Page: ['run', 'Loads, but very slowly'] },
+    wrong: { scale: 'More web servers asked the database even more questions. It got slower, so you removed them again.' },
+    chat: ['Marketing  It’s the sale! We need more servers!', 'Developer  My price test is done. Did everyone see the new prices?'],
+    hints: ['The web servers aren’t busy, they’re waiting. For what?', 'The database answers every page view itself. Something used to do most of that work.'],
+    cause: 'The page cache was switched off for a test and never switched on again. The database had to answer every page view, and couldn’t keep up.',
+    clue: 'The web servers had time left, but the database was completely busy, with only a few more visitors than usual.',
+    prevent: 'Test on a copy of the shop, and send an alert when the cache stops answering.', more: ['monitoring.html', 'Monitoring'],
+  },
+  {
+    // Two causes at once. Each part has its own fix, in any order.
+    title: 'Two problems at once', alert: 'Failed requests are above 5%', customer: 'The site keeps failing, and I never got an email about my order.',
+    parts: [
+      {
+        fix: 'remove', text: 'The errors stopped. But look at the charts again: is everything back to normal?',
+        metrics: { errors: 33 }, impact: 0.33,
+        logs: () => [[`lb    GET ${pick(pages)} 502, no connection to web2`, 'bad']],
+        servers: { web2: ['bad', 'Not responding at all'] }, outside: { Page: ['bad', 'Fails about one time in three'] },
+      },
+      {
+        fix: 'workers', text: 'The emails are going out again. But look at the charts again: is everything back to normal?',
+        metrics: { queue: 'growing' }, impact: 0.08,
+        logs: (n) => (n % 4 === 0 ? [[`queue WARN nobody picked up job ${7300 + n}: send confirmation email`, 'run']] : []),
+        servers: { worker1: ['bad', 'Stopped, lost its connection'] },
+      },
+    ],
+    changes: ['19:03  Power cut in one room of the data centre', '18:20  v2.5.9 released: gift wrapping', '17:30  Health checks turned off for the sale'],
+    chat: ['Support  I get two kinds of complaints: errors, and missing emails.', 'Developer  Surely that’s one bug. It’s always one bug.'],
+    hints: ['Two charts are wrong. They don’t have to have the same cause.', 'Go through the whole server list. More than one is in trouble.'],
+    cause: 'A power cut stopped web2 and disturbed worker1. One gave visitors errors, the other held back the emails.',
+    clue: 'Failed requests and waiting jobs went up together, and the server list showed two in trouble.',
+    prevent: 'After every fix, check all the charts again. And spread servers over more than one room.', more: ['iac.html', 'Infrastructure as Code'],
+  },
 ]
 
 const shifts = [
   {
-    id: 'day', name: 'First day', about: 'One clear problem at a time. Good if you’re new to this.', start: 14 * 60 + 10,
+    id: 'day', calm: true, name: 'First day', about: 'One clear problem at a time. Good if you’re new to this.', start: 14 * 60 + 10,
     incidents: ['A bad release', 'Too many visitors', 'An expired certificate', 'A dead server'],
     fixes: ['rollback', 'scale', 'remove', 'certificate', 'workers'],
   },
@@ -293,9 +373,21 @@ const shifts = [
     incidents: ['A memory leak', 'A full disk', 'An unwanted visitor', 'Someone else’s outage'],
     fixes: ['rollback', 'scale', 'remove', 'workers', 'disk', 'block', 'payment', 'terraform'],
   },
+  {
+    id: 'sale', name: 'The big sale', about: 'The charts can be wrong, going back can be risky, and one problem can be two.', start: 19 * 60 + 10,
+    incidents: ['A release you can’t undo', 'A false alarm', 'A cache that was off', 'Two problems at once'],
+    fixes: ['rollback', 'flag', 'scale', 'remove', 'workers', 'cache', 'monitoring', 'dns'],
+  },
+  {
+    // Without a list of its own, this shift draws from all incidents.
+    id: 'surprise', name: 'Surprise shift', about: 'Four incidents from all the other shifts, and every fix to choose from. Different each time.',
+    fixes: Object.keys(fixes),
+  },
 ]
 
-const views = { logs: 'Logs', changes: 'Recent changes', servers: 'Servers', outside: 'Check from outside' }
+const SIZE = 4 // Incidents in one shift.
+const CALL = 30 // The manager calls after this many ticks, 15 minutes.
+const views = { logs: 'Logs', changes: 'Recent changes', servers: 'Servers', outside: 'Check from outside', chat: 'Team chat' }
 const POINTS = 50
 const STORE = 'on-call-best'
 let shift = null
@@ -307,7 +399,7 @@ let view = 'logs'
 let timer = null
 
 const time = (ticks) => {
-  const minutes = shift.start + Math.floor(ticks / 2)
+  const minutes = game.start + Math.floor(ticks / 2)
   return `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
@@ -340,6 +432,18 @@ for (const [key, fix] of Object.entries(fixes)) {
   $('#fixes').append(fix.button)
 }
 
+/** What is wrong right now. With two problems, only the ones that are left. */
+function trouble() {
+  const { incident } = game
+  if (!incident.parts) return incident
+  const left = incident.parts.filter((part) => !game.solved.has(part.fix))
+  const merge = (key) => Object.assign({}, ...left.map((part) => part[key]))
+  return {
+    metrics: merge('metrics'), servers: merge('servers'), outside: merge('outside'),
+    impact: Math.max(0, ...left.map((part) => part.impact)),
+    logs: (n) => [fine(pick(['web1', 'web3'])), ...left.flatMap((part) => part.logs(n))],
+  }
+}
 const broken = () => !game.fixed && !game.stopgap
 const note = (text) => game.events.push(`${time(game.ticks)}  ${text}`)
 
@@ -355,7 +459,7 @@ function rows(list) {
 
 /** Half a minute in the shop. */
 function measure(sick) {
-  const goal = { ...HEALTHY, ...(sick ? game.incident.metrics : !game.fixed && game.stopgap ? game.incident.stopgap.metrics : {}) }
+  const goal = { ...HEALTHY, ...(sick ? trouble().metrics : !game.fixed && game.stopgap ? game.incident.stopgap.metrics : {}) }
   for (const key of Object.keys(now)) {
     if (key === 'queue' && goal.queue === 'growing') { now.queue += 11 + Math.random() * 4; continue }
     now[key] += (goal[key] - now[key]) * 0.45
@@ -366,7 +470,7 @@ function measure(sick) {
     if (chart.data.length > POINTS) chart.data.shift()
   }
   // A stopgap helps visitors, but the logs still show the real problem.
-  const lines = sick || (game.stopgap && !game.fixed) ? game.incident.logs(game.ticks) : [fine()]
+  const lines = sick || (game.stopgap && !game.fixed) ? trouble().logs(game.ticks) : [fine()]
   for (const [text, className] of lines) game.logs.push([`${time(game.ticks)}  ${text}`, className])
   game.logs.splice(0, game.logs.length - 120)
 }
@@ -374,7 +478,16 @@ function measure(sick) {
 function tick() {
   game.ticks++
   measure(broken())
-  if (broken()) game.affected += (game.incident.visitors || now.requests) * 30 * game.incident.impact * 0.2
+  if (broken()) game.affected += (game.incident.visitors || now.requests) * 30 * trouble().impact * 0.2
+  if (game.call) {
+    if (--game.call === 0) say(game.before)
+  } else if (!shift.calm && game.told === null && !game.called && !game.working && broken() && trouble().impact && game.ticks >= CALL) {
+    game.called = true
+    game.call = 6
+    game.before = $('#message').textContent
+    note('Your manager called, because customers had heard nothing')
+    say('Your manager calls: “Customers are asking me what’s going on, and I know nothing!” You explain, and can’t do anything else for a moment.')
+  }
   if (game.working && --game.working.left === 0) finish(game.working.key)
   else if (game.fixed && --game.settle === 0) return review()
   draw()
@@ -391,9 +504,10 @@ function draw() {
     chart.line.setAttribute('points', chart.data.map((v, i) => `${i},${100 - Math.min(1, v / chart.max) * 98}`).join(' '))
   }
   for (const [key, fix] of Object.entries(fixes)) {
-    fix.button.disabled = Boolean(game.working || game.fixed || (game.stopgap && key === game.incident.stopgap.fix))
+    fix.button.disabled = Boolean(game.working || game.call || game.fixed || game.solved.has(key) || (game.stopgap && key === game.incident.stopgap.fix))
   }
-  $('#hint').disabled = game.fixed || game.hints >= 2
+  $('#tell').disabled = Boolean(game.working || game.call || game.fixed || game.told !== null)
+  $('#hint').disabled = Boolean(game.call) || game.fixed || game.hints >= 2
   if (view === 'logs' || game.changed) drawView()
   game.changed = false
 }
@@ -416,13 +530,13 @@ function drawView() {
     box.scrollTop = atEnd ? box.scrollHeight : top
     return
   }
-  if (view === 'changes') {
-    const list = el('ul', 'changes')
-    list.append(...rows(game.incident.changes))
+  if (view === 'changes' || view === 'chat') {
+    const list = el('ul', 'changes ' + view)
+    list.append(...rows(game.incident[view]))
     return target.replaceChildren(list)
   }
   const normal = view === 'servers' ? servers : outside
-  const state = game.fixed ? normal : { ...normal, ...game.incident[view] }
+  const state = game.fixed ? normal : { ...normal, ...trouble()[view] }
   if (game.stopgap && !game.fixed) {
     if (view === 'servers') Object.assign(state, game.incident.stopgap.servers)
     else state.Page = normal.Page
@@ -448,7 +562,13 @@ function finish(key) {
   const { incident } = game
   game.working = null
   game.changed = true
-  if (key === incident.fix) {
+  const part = incident.parts?.find((p) => p.fix === key)
+  if (part) game.solved.add(key)
+  if (part && game.solved.size < incident.parts.length) {
+    note(`${fixes[key].name}: that helped, but something is still wrong`)
+    return say(part.text)
+  }
+  if (part || key === incident.fix) {
     game.fixed = true
     game.settle = 7
     note(`${fixes[key].name}: that fixed it`)
@@ -466,14 +586,15 @@ function finish(key) {
 
 function begin() {
   const incident = order[results.length]
+  const home = shifts.find((s) => s.incidents?.includes(incident.title))
   now = { ...HEALTHY }
   charts.forEach((chart) => { chart.data = [] })
-  game = { incident, events: [], seen: new Set(), ticks: -40, logs: [], affected: 0, wrong: 0, hints: 0, fixed: false, stopgap: false, working: null }
+  game = { incident, events: [], seen: new Set(), ticks: -40, logs: [], affected: 0, wrong: 0, hints: 0, fixed: false, stopgap: false, working: null, solved: new Set(), told: null, called: false, call: 0, start: home.start }
   // A normal morning first, then the problem starts just before the alert.
   while (game.ticks < -14) { game.ticks++; measure(false) }
   note('The problem starts')
   if (incident.first) game.logs.push([`${time(game.ticks)}  ${incident.first[0]}`, incident.first[1]])
-  if (incident.metrics.queue) now.queue = 40
+  if (trouble().metrics.queue === 'growing') now.queue = 40
   while (game.ticks < 0) { game.ticks++; measure(true) }
   note(`Alert: ${incident.alert.toLowerCase()}`)
   $('#number').textContent = `${shift.name}: ${results.length + 1} of ${order.length}`
@@ -508,9 +629,13 @@ function review() {
   $('#pause').hidden = true
   $('#review').hidden = false
   $('#reviewTitle').textContent = `Fixed: ${incident.title.toLowerCase()}`
-  $('#score').textContent = `It took ${count(minutes, 'minute')}, and about ${count(Math.round(game.affected), 'visitor')} noticed. `
+  $('#score').textContent = `It took ${count(minutes, 'minute')}, and ${game.affected ? `about ${count(Math.round(game.affected), 'visitor')}` : 'no visitors'} noticed. `
     + (game.wrong ? `You tried ${count(game.wrong, 'wrong fix', 'wrong fixes')} first.` : game.stopgap ? 'You helped the visitors first, then fixed the cause.'
-      : game.hints ? 'Your first fix was right, with a hint.' : 'Your first fix was right.')
+      : incident.parts ? 'Every fix you tried was right.'
+        : game.hints ? 'Your first fix was right, with a hint.' : 'Your first fix was right.')
+    + (game.told !== null && !incident.parts && !incident.impact ? ' But you told the customers about a problem they didn’t have.'
+      : game.told !== null ? ` You told the customers ${game.told ? `after ${count(game.told, 'minute')}` : 'right away'}.`
+        : game.called ? ' Nobody told the customers, so your manager had to call.' : '')
   $('#cause').textContent = incident.cause
   $('#clue').textContent = incident.clue
   $('#prevent').textContent = incident.prevent
@@ -550,8 +675,8 @@ function choose() {
     button.setAttribute('aria-label', `${button.textContent}: ${s.name}`)
     button.addEventListener('click', () => start(s))
     const result = saved[s.id]
-      ? `Your best: ${saved[s.id].right} of ${s.incidents.length} on the first try, ${count(saved[s.id].minutes, 'minute')}`
-      : `${s.incidents.length} incidents, about 5 minutes`
+      ? `Your best: ${saved[s.id].right} of ${SIZE} on the first try, ${count(saved[s.id].minutes, 'minute')}`
+      : `${SIZE} incidents, about 5 minutes`
     card.append(el('h2', '', s.name), el('p', '', s.about), el('p', 'soft small', result), button)
     return card
   }))
@@ -589,7 +714,8 @@ function end() {
 function start(next) {
   shift = next
   results = []
-  order = incidents.filter((i) => shift.incidents.includes(i.title)).sort(() => Math.random() - 0.5)
+  order = incidents.filter((i) => !shift.incidents || shift.incidents.includes(i.title))
+    .map((i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i).slice(0, SIZE)
   begin()
 }
 
@@ -612,6 +738,12 @@ $('#copy').addEventListener('click', async () => {
 })
 $('#next').addEventListener('click', () => (results.length < order.length ? begin() : end()))
 $('#pause').addEventListener('click', () => run(!timer))
+$('#tell').addEventListener('click', () => {
+  game.told = Math.floor(game.ticks / 2)
+  note('You told the customers')
+  say('You wrote on the status page: “We know something is wrong and we’re working on it.”')
+  draw()
+})
 $('#hint').addEventListener('click', () => {
   say(`Hint: ${game.incident.hints[game.hints++]}`)
   note('You asked for a hint')
