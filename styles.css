@@ -162,6 +162,12 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .stages.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* On call */
+.shifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem; }
+.shifts .panel { display: flex; flex-direction: column; align-items: flex-start; }
+.shifts h2 { margin-bottom: .25rem; font-size: 1.375rem; }
+.shifts .small { margin-block: .75rem 1rem; }
+.shifts button { margin-top: auto; }
+#study { margin-top: 1.5rem; }
 [hidden] { display: none !important; }
 h1:focus, h2:focus { outline: none; }
 .shift { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; }
@@ -169,7 +175,8 @@ h1:focus, h2:focus { outline: none; }
 .shift dl { display: flex; gap: 2rem; }
 .shift dt { color: var(--soft); font-size: .875rem; }
 .shift dd { font-size: 1.375rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.shift button { min-width: 6.5rem; }
+.shift .actions { margin: 0; }
+.shift .actions button { min-width: 5.5rem; }
 .page { margin-block: 1.25rem; }
 .page span { color: var(--ink); }
 .charts.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
@@ -213,7 +220,7 @@ summary { padding-block: .6rem; color: var(--blue); font-weight: 500; cursor: po
   header a:not(.home) { padding-block: .5rem; }
   .machines { grid-template-columns: minmax(0, 1fr); }
   .pods { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); min-height: 6.1rem; }
-  .two, .charts, .terms { grid-template-columns: minmax(0, 1fr); }
+  .two, .charts, .terms, .shifts { grid-template-columns: minmax(0, 1fr); }
   .charts.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
   .four svg { height: 50px; }
   .stages, .stages.four { grid-template-columns: minmax(0, 1fr); gap: 1rem; }

@@ -36,19 +36,19 @@
 </header>
 <main class="wrap">
   <section id="intro">
-    <h1>On call</h1>
-    <p class="intro">You look after an online shop, and it’s your turn to answer the alerts. Seven things will go wrong. Find out why, and fix the cause.</p>
-    <div class="lesson" style="margin-top:2rem"><h2>How it works</h2>
+    <h1 id="introTitle" tabindex="-1">On call</h1>
+    <p class="intro">You look after an online shop, and it’s your turn to answer the alerts. Find out why things break, and fix the cause.</p>
+    <div class="shifts" id="shifts"></div>
+    <div class="lesson"><h2>How it works</h2>
       <p>You get an alert and a message from a customer. The charts show what is wrong. Look around for the reason, then choose what to do.</p>
       <p>The clock is running: one minute passes every two seconds. A wrong fix also takes time, so a good look around usually pays off. You can pause whenever you like.</p></div>
-    <div class="controls"><button class="main" id="begin">Start your shift</button></div>
   </section>
 
   <section id="game" hidden>
     <div class="shift">
       <h1 id="number" tabindex="-1"></h1>
       <dl><div><dt>Time</dt><dd id="clock"></dd></div><div><dt>Visitors affected</dt><dd id="affected"></dd></div></dl>
-      <button id="pause">Pause</button>
+      <div class="actions"><button id="pause">Pause</button><button id="leave">End shift</button></div>
     </div>
     <div class="node bad page"><strong id="alert"></strong><span id="customer"></span></div>
     <div class="charts four" id="charts"></div>
@@ -64,7 +64,7 @@
     <section class="panel" id="review" hidden>
       <h2 id="reviewTitle" tabindex="-1"></h2>
       <p id="score"></p>
-      <dl class="terms one"><div><dt>What happened</dt><dd id="cause"></dd></div><div><dt>The clue</dt><dd id="clue"></dd></div><div><dt>Next time</dt><dd id="prevent"></dd></div></dl>
+      <dl class="terms one"><div><dt>What happened</dt><dd id="cause"></dd></div><div><dt>The clue</dt><dd id="clue"></dd></div><div><dt>Next time</dt><dd id="prevent"></dd></div><div><dt>Timeline</dt><dd><ul class="changes" id="timeline"></ul></dd></div></dl>
       <div class="controls" style="margin-bottom:0"><button class="main" id="next"></button><a id="more"></a></div>
     </section>
   </section>
@@ -73,7 +73,8 @@
     <h1 id="endTitle" tabindex="-1">Your shift is over</h1>
     <p class="intro" id="total"></p>
     <dl class="results" id="results"></dl>
-    <div class="controls"><button class="main" id="again">Play again</button></div>
+    <p id="study" hidden></p>
+    <div class="controls"><button class="main" id="other">Choose a shift</button><button id="again">Play this one again</button><button id="copy">Copy your result</button><span id="copied" class="soft" role="status"></span></div>
     <div class="lesson"><h2>What real teams do next</h2>
       <p>After an incident, a team writes down what happened, what helped and what to change. The question is never who made the mistake, but how the system let it through.</p></div>
   </section>
@@ -96,6 +97,10 @@ const fixes = {
   certificate: { name: 'Renew the certificate', wrong: 'The certificate is new now, but it wasn’t the problem.' },
   workers: { name: 'Restart the background workers', wrong: 'The workers restarted, but that wasn’t the problem.' },
   terraform: { name: 'Apply the infrastructure code', wrong: 'Terraform says: no changes. The infrastructure already matches the code.' },
+  dns: { name: 'Correct the DNS record', wrong: 'The DNS record was already right, so nothing changed.' },
+  disk: { name: 'Make the database disk bigger', wrong: 'The database has more room now, but that wasn’t the problem.' },
+  block: { name: 'Block the busiest address', wrong: 'You blocked a normal customer, so you quickly let them back in.' },
+  payment: { name: 'Switch to the backup payment provider', wrong: 'Payments go through the backup now, but nothing improved, so you switched back.' },
   ansible: { name: 'Run the Ansible playbook', wrong: 'Ansible says: changed=0. Every server is already set up correctly.' },
 }
 const pages = ['/', '/products', '/products/12', '/cart', '/about']
@@ -191,16 +196,109 @@ const incidents = [
     changes: ['13:55  Someone logged in to web2 over SSH', '11:30  v2.4.1 released: new footer', 'Dec 15  Ansible playbook last run'],
     servers: { web2: ['bad', 'Responds, but only with errors'] },
     outside: { Page: ['bad', 'Fails about one time in three'] },
-    stopgap: 'remove',
+    stopgap: {
+      fix: 'remove', text: 'Visitors are fine again, well done. But web2 is still broken. Find out why and fix it.',
+      servers: { web2: ['bad', 'Still broken, but gets no visitors'] },
+    },
     hints: ['Only web2 fails, but it is still on and responding.', 'nginx on web2 uses the wrong port, and someone had logged in there. How do you put the right config back?'],
     cause: 'Someone changed the nginx config on web2 and used the wrong port. The playbook put the right config back.',
     clue: 'All errors came from web2, about a port the other servers don’t use, just after someone logged in.',
     prevent: 'Run the playbook every night, so changes made by hand don’t last.', more: ['ansible.html', 'Ansible'],
   },
+  {
+    title: 'A wrong DNS record', fix: 'dns', alert: 'Requests per second are below 40', customer: 'The shop doesn’t open on my phone, but it does on my laptop.',
+    metrics: { requests: 24, latency: 95, errors: 0.2 }, impact: 0.8, visitors: 120,
+    logs: () => [fine(), [`${any()}  GET /health 200 4 ms`, 'soft']],
+    changes: ['13:57  DNS records tidied up', '12:30  v2.4.1 released: larger product photos', '09:00  Certificate renewed'],
+    servers: { web1: ['ok', 'Working, processor 8%'], web2: ['ok', 'Working, processor 7%'], web3: ['ok', 'Working, processor 8%'] },
+    outside: { Name: ['bad', 'Points to a server we switched off last year'], Certificate: ['bad', 'Can’t check it, no answer'], Page: ['bad', 'Doesn’t load'] },
+    hints: ['Some visitors still get in, but fewer and fewer. What do they need before they reach a server?', 'The check from outside says the name points to the wrong place.'],
+    cause: 'During a clean-up, the shop’s name was pointed at an old server. Visitors with a saved answer could still get in, until it expired.',
+    clue: 'It worked on one device and not on another, and the servers were fine. That often means DNS.',
+    prevent: 'Keep DNS records in code, so someone else checks each change first.', more: ['dns.html', 'DNS and HTTPS'],
+  },
+  {
+    title: 'A memory leak', fix: 'rollback', alert: 'Response time is above 500 ms', customer: 'It’s fine for a while, and then it hangs again.',
+    metrics: { latency: 950, errors: 4 }, impact: 0.3,
+    logs: (n) => [fine(), n % 3 === 0 ? [`${any()}  killed: out of memory, starting again`, 'bad'] : [`${any()}  WARN memory is ${90 + Math.floor(Math.random() * 9)}% full`, 'run']],
+    changes: ['01:05  v2.5.0 released: remembers what each visitor looked at', '00:30  Nightly backup finished', '00:10  worker1 restarted after updates'],
+    servers: { web1: ['run', 'Memory 94%, restarted 5 times tonight'], web2: ['run', 'Memory 97%, restarted 6 times tonight'], web3: ['run', 'Memory 91%, restarted 5 times tonight'] },
+    outside: { Page: ['run', 'Loads, but sometimes very slowly'] },
+    stopgap: {
+      fix: 'scale', text: 'With more servers it’s better for now. But their memory is filling up too. Find out why.',
+      servers: { web1: ['run', 'Memory 71% and rising'], web2: ['run', 'Memory 68% and rising'], web3: ['run', 'Memory 74% and rising'], 'web4 to web6': ['run', 'Memory 40% and rising'] },
+    },
+    hints: ['The number of visitors is normal. What are the servers running out of?', 'Memory started filling up about an hour ago. What changed then?'],
+    cause: 'The new version remembered every visitor and never forgot anyone. Memory filled up until each server was stopped and started again.',
+    clue: 'The servers kept restarting, although there were no extra visitors. The trouble came an hour after the release, not right away.',
+    prevent: 'Watch memory after every release, and send an alert when servers keep restarting.', more: ['containers.html', 'Containers'],
+  },
+  {
+    title: 'A full disk', fix: 'disk', alert: 'Failed requests are above 5%', customer: 'I can look around, but nothing stays in my cart.',
+    metrics: { errors: 18 }, impact: 0.18,
+    logs: () => [fine(), [`${any()}  POST /cart 500`, 'bad'], ['database  ERROR no space left on device', 'bad']],
+    changes: ['01:40  v2.5.1 released: new cart page', '00:30  Nightly backup saved on the database server', 'Dec 12  Disk alerts moved to a new tool'],
+    servers: { database: ['bad', 'Disk 100% full, can read but not save'] },
+    outside: { Page: ['ok', 'Home page loads normally'] },
+    wrong: { rollback: 'The old cart page has the same problem, so you put the new one back.' },
+    hints: ['Looking works, saving doesn’t. Where does the shop save things?', 'The database says it has no space left.'],
+    cause: 'Every night a backup was saved on the database server itself, until the disk was full. Nothing new could be saved.',
+    clue: 'Only saving failed. The new cart page looked suspicious, but the errors came from the database.',
+    prevent: 'Save backups somewhere else, and test that the disk alert really arrives.', more: ['monitoring.html', 'Monitoring'],
+  },
+  {
+    title: 'An unwanted visitor', fix: 'block', alert: 'Response time is above 500 ms', customer: 'Why is the shop so slow at two in the morning?',
+    metrics: { requests: 375, latency: 1300, errors: 4 }, impact: 0.55, visitors: 120,
+    logs: () => [fine(), [`${any()}  POST /login 401 from 198.51.100.7`, ''], [`${any()}  POST /login 401 from 198.51.100.7`, '']],
+    changes: ['01:20  v2.5.1 released: new cart page', '00:30  Nightly backup finished', 'Dec 27  Marketing: the winter sale ended'],
+    servers: { web1: ['run', 'Working, processor 97%'], web2: ['run', 'Working, processor 98%'], web3: ['run', 'Working, processor 96%'] },
+    outside: { Page: ['run', 'Loads, but very slowly'] },
+    stopgap: {
+      fix: 'scale', text: 'The shop is faster again, but you now pay for six busy servers. Who are all these visitors?',
+      metrics: { requests: 375, latency: 210 },
+      servers: { web1: ['ok', 'Working, processor 62%'], web2: ['ok', 'Working, processor 64%'], web3: ['ok', 'Working, processor 61%'], 'web4 to web6': ['ok', 'Working, processor 63%'] },
+    },
+    hints: ['Three times the visitors, in the middle of the night. Read who they are in the logs.', 'One address tries to log in again and again.'],
+    cause: 'One computer was trying thousands of passwords, and that kept all servers busy.',
+    clue: 'It looked like a busy day, but nearly every request was a failed login from the same address.',
+    prevent: 'Limit how often one address can try to log in. Real attacks often use many addresses at once.', more: ['load-balancer.html', 'Load balancing'],
+  },
+  {
+    title: 'Someone else’s outage', fix: 'payment', alert: 'Failed requests are above 5%', customer: 'I tried to pay three times, with two different cards.',
+    metrics: { errors: 11 }, impact: 0.11,
+    logs: () => [fine(), [`${any()}  POST /checkout 502`, 'bad'], ['payments  ERROR provider says 503, service unavailable', 'bad']],
+    changes: ['01:50  v2.5.2 released: new text at checkout', '00:30  Nightly backup finished', 'Dec 20  Backup payment provider tested'],
+    outside: { Page: ['ok', 'Home page loads normally'], 'Payment provider': ['bad', 'Its status page reports an outage'] },
+    wrong: { rollback: 'With the old text, paying still fails, so you put the new one back.' },
+    hints: ['Only paying fails. Read exactly who gives the error.', 'The payment provider says it’s unavailable. The check from outside confirms it.'],
+    cause: 'The company that handles payments had an outage. Nothing in the shop itself was broken.',
+    clue: 'The release touched checkout just before, but the error came from the payment provider.',
+    prevent: 'Switch to the backup provider automatically, and tell customers that paying may take longer.', more: ['monitoring.html', 'Monitoring'],
+  },
+]
+
+const shifts = [
+  {
+    id: 'day', name: 'First day', about: 'One clear problem at a time. Good if you’re new to this.', start: 14 * 60 + 10,
+    incidents: ['A bad release', 'Too many visitors', 'An expired certificate', 'A dead server'],
+    fixes: ['rollback', 'scale', 'remove', 'certificate', 'workers'],
+  },
+  {
+    id: 'week', name: 'Busy week', about: 'Problems that look alike but need different fixes.', start: 14 * 60 + 10,
+    incidents: ['Stopped workers', 'A closed firewall', 'A config edited by hand', 'A wrong DNS record'],
+    fixes: ['rollback', 'scale', 'remove', 'certificate', 'workers', 'dns', 'terraform', 'ansible'],
+  },
+  {
+    id: 'night', name: 'Night shift', about: 'It’s two in the morning, and the first idea is often the wrong one.', start: 2 * 60 + 10,
+    incidents: ['A memory leak', 'A full disk', 'An unwanted visitor', 'Someone else’s outage'],
+    fixes: ['rollback', 'scale', 'remove', 'workers', 'disk', 'block', 'payment', 'terraform'],
+  },
 ]
 
 const views = { logs: 'Logs', changes: 'Recent changes', servers: 'Servers', outside: 'Check from outside' }
 const POINTS = 50
+const STORE = 'on-call-best'
+let shift = null
 let order = []
 let results = []
 let now = { ...HEALTHY }
@@ -209,7 +307,7 @@ let view = 'logs'
 let timer = null
 
 const time = (ticks) => {
-  const minutes = 14 * 60 + 10 + Math.floor(ticks / 2)
+  const minutes = shift.start + Math.floor(ticks / 2)
   return `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
@@ -228,7 +326,12 @@ for (const chart of charts) {
 for (const [key, name] of Object.entries(views)) {
   const button = el('button', '', name)
   button.id = 'tab-' + key
-  button.addEventListener('click', () => { view = key; drawView() })
+  button.addEventListener('click', () => {
+    view = key
+    if (!game.seen.has(key)) note(`You looked at: ${name.toLowerCase()}`)
+    game.seen.add(key)
+    drawView()
+  })
   $('#tabs').append(button)
 }
 for (const [key, fix] of Object.entries(fixes)) {
@@ -238,10 +341,21 @@ for (const [key, fix] of Object.entries(fixes)) {
 }
 
 const broken = () => !game.fixed && !game.stopgap
+const note = (text) => game.events.push(`${time(game.ticks)}  ${text}`)
+
+/** Rows with a time and a text, separated by two spaces. */
+function rows(list) {
+  return list.map((text) => {
+    const [when, what] = text.split('  ')
+    const item = el('li')
+    item.append(el('span', 'soft', when), el('span', '', what))
+    return item
+  })
+}
 
 /** Half a minute in the shop. */
 function measure(sick) {
-  const goal = { ...HEALTHY, ...(sick ? game.incident.metrics : {}) }
+  const goal = { ...HEALTHY, ...(sick ? game.incident.metrics : !game.fixed && game.stopgap ? game.incident.stopgap.metrics : {}) }
   for (const key of Object.keys(now)) {
     if (key === 'queue' && goal.queue === 'growing') { now.queue += 11 + Math.random() * 4; continue }
     now[key] += (goal[key] - now[key]) * 0.45
@@ -251,7 +365,8 @@ function measure(sick) {
     chart.data.push(now[chart.key])
     if (chart.data.length > POINTS) chart.data.shift()
   }
-  const lines = sick ? game.incident.logs(game.ticks) : [fine()]
+  // A stopgap helps visitors, but the logs still show the real problem.
+  const lines = sick || (game.stopgap && !game.fixed) ? game.incident.logs(game.ticks) : [fine()]
   for (const [text, className] of lines) game.logs.push([`${time(game.ticks)}  ${text}`, className])
   game.logs.splice(0, game.logs.length - 120)
 }
@@ -276,7 +391,7 @@ function draw() {
     chart.line.setAttribute('points', chart.data.map((v, i) => `${i},${100 - Math.min(1, v / chart.max) * 98}`).join(' '))
   }
   for (const [key, fix] of Object.entries(fixes)) {
-    fix.button.disabled = Boolean(game.working || game.fixed || (key === 'remove' && game.stopgap))
+    fix.button.disabled = Boolean(game.working || game.fixed || (game.stopgap && key === game.incident.stopgap.fix))
   }
   $('#hint').disabled = game.fixed || game.hints >= 2
   if (view === 'logs' || game.changed) drawView()
@@ -303,18 +418,13 @@ function drawView() {
   }
   if (view === 'changes') {
     const list = el('ul', 'changes')
-    list.append(...game.incident.changes.map((text) => {
-      const [when, what] = text.split('  ')
-      const item = el('li')
-      item.append(el('span', 'soft', when), el('span', '', what))
-      return item
-    }))
+    list.append(...rows(game.incident.changes))
     return target.replaceChildren(list)
   }
   const normal = view === 'servers' ? servers : outside
   const state = game.fixed ? normal : { ...normal, ...game.incident[view] }
   if (game.stopgap && !game.fixed) {
-    if (view === 'servers') state.web2 = ['bad', 'Still broken, but gets no visitors']
+    if (view === 'servers') Object.assign(state, game.incident.stopgap.servers)
     else state.Page = normal.Page
   }
   const list = el('div', 'checks')
@@ -341,30 +451,36 @@ function finish(key) {
   if (key === incident.fix) {
     game.fixed = true
     game.settle = 7
+    note(`${fixes[key].name}: that fixed it`)
     return say('That was it. Watching the numbers go back to normal…')
   }
-  if (key === incident.stopgap) {
+  if (incident.stopgap && key === incident.stopgap.fix) {
     game.stopgap = true
-    return say('Visitors are fine again, well done. But web2 is still broken. Find out why and fix it.')
+    note(`${fixes[key].name}: visitors are fine, but the cause is still there`)
+    return say(incident.stopgap.text)
   }
   game.wrong++
+  note(`${fixes[key].name}: didn’t help`)
   say((incident.wrong && incident.wrong[key]) || fixes[key].wrong)
 }
 
 function begin() {
-  const incident = incidents[order[results.length]]
+  const incident = order[results.length]
   now = { ...HEALTHY }
   charts.forEach((chart) => { chart.data = [] })
-  game = { incident, ticks: -40, logs: [], affected: 0, wrong: 0, hints: 0, fixed: false, stopgap: false, working: null }
+  game = { incident, events: [], seen: new Set(), ticks: -40, logs: [], affected: 0, wrong: 0, hints: 0, fixed: false, stopgap: false, working: null }
   // A normal morning first, then the problem starts just before the alert.
   while (game.ticks < -14) { game.ticks++; measure(false) }
+  note('The problem starts')
   if (incident.first) game.logs.push([`${time(game.ticks)}  ${incident.first[0]}`, incident.first[1]])
   if (incident.metrics.queue) now.queue = 40
   while (game.ticks < 0) { game.ticks++; measure(true) }
-  $('#number').textContent = `Incident ${results.length + 1} of ${incidents.length}`
+  note(`Alert: ${incident.alert.toLowerCase()}`)
+  $('#number').textContent = `${shift.name}: ${results.length + 1} of ${order.length}`
   $('#alert').textContent = incident.alert
   $('#customer').textContent = `A customer writes: “${incident.customer}”`
   say('Nothing done yet.')
+  for (const [key, fix] of Object.entries(fixes)) fix.button.hidden = !shift.fixes.includes(key)
   view = 'logs'
   $('#view').replaceChildren()
   for (const [id, hide] of [['intro', true], ['end', true], ['review', true], ['game', false], ['play', false]]) $('#' + id).hidden = hide
@@ -387,20 +503,60 @@ function review() {
   draw()
   const { incident } = game
   const minutes = Math.round((game.ticks - 7) / 2)
-  results.push({ title: incident.title, minutes, wrong: game.wrong, hints: game.hints, affected: Math.round(game.affected) })
+  results.push({ title: incident.title, more: incident.more, minutes, wrong: game.wrong, hints: game.hints, affected: Math.round(game.affected) })
   $('#play').hidden = true
   $('#pause').hidden = true
   $('#review').hidden = false
   $('#reviewTitle').textContent = `Fixed: ${incident.title.toLowerCase()}`
   $('#score').textContent = `It took ${count(minutes, 'minute')}, and about ${count(Math.round(game.affected), 'visitor')} noticed. `
-    + (game.wrong ? `You tried ${count(game.wrong, 'wrong fix', 'wrong fixes')} first.` : game.hints ? 'Your first fix was right, with a hint.' : 'Your first fix was right.')
+    + (game.wrong ? `You tried ${count(game.wrong, 'wrong fix', 'wrong fixes')} first.` : game.stopgap ? 'You helped the visitors first, then fixed the cause.'
+      : game.hints ? 'Your first fix was right, with a hint.' : 'Your first fix was right.')
   $('#cause').textContent = incident.cause
   $('#clue').textContent = incident.clue
   $('#prevent').textContent = incident.prevent
+  $('#timeline').replaceChildren(...rows(game.events))
   $('#more').href = incident.more[0]
-  $('#more').textContent = `Try it yourself: ${incident.more[1]}`
-  $('#next').textContent = results.length < incidents.length ? 'Next incident' : 'Finish your shift'
+  $('#more').textContent = `Related topic: ${incident.more[1]}`
+  $('#next').textContent = results.length < order.length ? 'Next incident' : 'Finish your shift'
   $('#reviewTitle').focus()
+}
+
+/** The best result per shift, kept in this browser only. */
+function best() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE)) || {}
+  } catch {
+    return {} // Storage can be blocked or damaged. The game works without it.
+  }
+}
+
+function saveBest(right, minutes) {
+  const all = best()
+  const old = all[shift.id]
+  if (old && (old.right > right || (old.right === right && old.minutes <= minutes))) return
+  try {
+    localStorage.setItem(STORE, JSON.stringify({ ...all, [shift.id]: { right, minutes } }))
+  } catch {
+    // Not saved, but the result is still on the screen.
+  }
+}
+
+function choose() {
+  run(false)
+  const saved = best()
+  $('#shifts').replaceChildren(...shifts.map((s) => {
+    const card = el('section', 'panel')
+    const button = el('button', saved[s.id] ? '' : 'main', saved[s.id] ? 'Play again' : 'Start')
+    button.setAttribute('aria-label', `${button.textContent}: ${s.name}`)
+    button.addEventListener('click', () => start(s))
+    const result = saved[s.id]
+      ? `Your best: ${saved[s.id].right} of ${s.incidents.length} on the first try, ${count(saved[s.id].minutes, 'minute')}`
+      : `${s.incidents.length} incidents, about 5 minutes`
+    card.append(el('h2', '', s.name), el('p', '', s.about), el('p', 'soft small', result), button)
+    return card
+  }))
+  for (const id of ['game', 'end']) $('#' + id).hidden = true
+  $('#intro').hidden = false
 }
 
 function end() {
@@ -408,7 +564,18 @@ function end() {
   $('#end').hidden = false
   const right = results.filter((r) => !r.wrong).length
   const minutes = results.reduce((sum, r) => sum + r.minutes, 0)
+  saveBest(right, minutes)
+  $('#endTitle').textContent = `${shift.name}: done`
   $('#total').textContent = `You fixed all ${results.length} incidents, ${right} of them on the first try. The shop had problems for ${count(minutes, 'minute')} in total.`
+  $('#copied').textContent = ''
+  // Topics where a fix went wrong or a hint was needed, each once.
+  const topics = new Map(results.filter((r) => r.wrong || r.hints).map((r) => r.more))
+  $('#study').hidden = !topics.size
+  $('#study').replaceChildren('Worth another look: ', ...[...topics].flatMap(([href, name], i) => {
+    const link = el('a', '', name)
+    link.href = href
+    return i ? [', ', link] : [link]
+  }))
   $('#results').replaceChildren(...results.map((r) => {
     const row = el('div')
     const notes = [count(r.minutes, 'minute'), r.wrong ? count(r.wrong, 'wrong fix', 'wrong fixes') : 'first try', ...(r.hints ? [count(r.hints, 'hint')] : [])]
@@ -419,20 +586,38 @@ function end() {
   window.scrollTo(0, 0)
 }
 
-function start() {
+function start(next) {
+  shift = next
   results = []
-  order = incidents.map((_, i) => i).sort(() => Math.random() - 0.5)
+  order = incidents.filter((i) => shift.incidents.includes(i.title)).sort(() => Math.random() - 0.5)
   begin()
 }
 
-$('#begin').addEventListener('click', start)
-$('#again').addEventListener('click', start)
-$('#next').addEventListener('click', () => (results.length < incidents.length ? begin() : end()))
+$('#again').addEventListener('click', () => start(shift))
+for (const id of ['other', 'leave']) {
+  $('#' + id).addEventListener('click', () => {
+    choose()
+    $('#introTitle').focus()
+    window.scrollTo(0, 0)
+  })
+}
+$('#copy').addEventListener('click', async () => {
+  const text = `${shift.name}: ${$('#total').textContent} Can you do better? https://devops.bburi.dev/on-call.html`.replace('You fixed', 'I fixed')
+  try {
+    await navigator.clipboard.writeText(text)
+    $('#copied').textContent = 'Copied'
+  } catch {
+    $('#copied').textContent = text // Copying can be blocked, so show it instead.
+  }
+})
+$('#next').addEventListener('click', () => (results.length < order.length ? begin() : end()))
 $('#pause').addEventListener('click', () => run(!timer))
 $('#hint').addEventListener('click', () => {
   say(`Hint: ${game.incident.hints[game.hints++]}`)
+  note('You asked for a hint')
   draw()
 })
+choose()
 </script>
 </body>
 </html>
