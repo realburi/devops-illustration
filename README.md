@@ -11,6 +11,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [Infrastructure as Code](https://devops.bburi.dev/iac.html) | Pick resources, apply, and see only the difference change. Then undo a change someone made by hand |
 | [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
 | [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
+| [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
 | [Build a pipeline](https://devops.bburi.dev/pipeline.html) | Snap blocks together, and see which bad changes get through |
 | [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version. Ends with a challenge |

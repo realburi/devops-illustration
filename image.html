@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build an image | DevOps, illustrated</title>
+<meta name="description" content="Stack the lines of a Dockerfile, and see what every order costs you.">
+<meta property="og:title" content="Build an image | DevOps, illustrated">
+<meta property="og:description" content="Stack the lines of a Dockerfile, and see what every order costs you.">
+<link rel="canonical" href="https://devops.bburi.dev/image.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/image.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html" aria-current="true">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Build an image</h1>
+  <p class="intro">Stack the blocks to make a Dockerfile. It runs from top to bottom, and every block becomes a layer. A layer is reused until something in it, or above it, changes.</p>
+  <div class="tabs orders" id="orders" role="group" aria-label="Orders"></div>
+  <section class="order"><h2 id="orderName"></h2><p class="soft" id="orderText"></p><ul class="goals" id="goals"></ul></section>
+  <div class="picked"><p id="picked" role="status"></p><div class="actions"><button id="out">Take it out</button><button id="cancel">Cancel</button></div></div>
+  <div class="two stackpage">
+    <div class="side">
+      <section class="panel"><h2>Your blocks</h2><div class="blocks" id="blocks"></div></section>
+      <div class="buildbar"><div class="controls"><button class="main" id="send">Build it</button><button id="empty">Start over</button></div>
+        <p class="result" id="result" role="status"></p>
+        <div class="actions"><button class="main" id="nextOrder" hidden>Next order</button></div></div>
+    </div>
+    <section class="panel"><h2>Your image</h2><div class="stack" id="board"></div></section>
+  </div>
+  <div class="two" style="margin-top:1.5rem">
+    <section><h2>What you get</h2><div class="checks" id="facts" style="margin-top:.75rem"></div></section>
+    <section class="panel"><h2>Dockerfile</h2><pre class="code" id="dockerfile" tabindex="0"></pre></section>
+  </div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>Put what rarely changes at the top and what changes all the time at the bottom. Then a small edit rebuilds only the last layers.</p>
+    <p>Deleting a file in a later layer only hides it. The earlier layer still has it, and anyone with the image can read it. That is true for passwords and for big files.</p>
+    <p>A second FROM starts again with an empty image. You take only the result with you, and the tools, the packages and the passwords stay behind. This is called a multi-stage build.</p>
+    <p>Times and sizes are examples. For passwords, Docker also has build secrets, which never end up in a layer at all.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="containers.html">← Containers</a><a href="cicd.html">Next: CI/CD →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script src="blocks.js"></script>
+<script>
+// Time in seconds and size in MB. "uses" are the files that make a layer change.
+const blocks = {
+  slim: { name: 'Small Linux', kind: 'make', line: 'FROM node:24-slim', about: 'A small start, with Node.js.', time: 9, size: 230, base: true },
+  full: { name: 'Full Linux', kind: 'make', line: 'FROM node:24', about: 'A big start, with tools to build things.', time: 40, size: 1100, base: true },
+  list: { name: 'Copy the package list', kind: 'ship', line: 'COPY package*.json ./', about: 'Only the names of the packages.', time: 0.1, size: 0, uses: ['package'] },
+  key: { name: 'Copy the password', kind: 'ship', line: 'COPY .npmrc ./', about: 'npm needs it for private packages.', time: 0.1, size: 0 },
+  install: { name: 'Install the packages', kind: 'check', line: 'RUN npm ci', about: 'Downloads everything on the list.', time: 28, size: 180 },
+  unkey: { name: 'Delete the password', kind: 'check', line: 'RUN rm -f .npmrc', about: 'Removes the file again.', time: 0.2, size: 0 },
+  all: { name: 'Copy all the code', kind: 'ship', line: 'COPY . .', about: 'The app, and the package list too.', time: 0.4, size: 5, uses: ['code', 'package'] },
+  compile: { name: 'Compile the code', kind: 'check', line: 'RUN npm run build', about: 'Makes one folder that can run alone.', time: 12, size: 10 },
+  fresh: { name: 'Fresh start', kind: 'make', line: 'FROM node:24-slim', about: 'Small Linux again, with nothing in it.', time: 0.1, size: 230, base: true },
+  result: { name: 'Take only the result', kind: 'ship', line: 'COPY --from=build /app/dist ./dist', about: 'Copies the compiled folder from an earlier part.', time: 0.1, size: 10 },
+  user: { name: 'Use a normal user', kind: 'make', line: 'USER node', about: 'From here on, not the all-powerful root.', time: 0, size: 0 },
+}
+
+const orders = [
+  { id: 'first', name: 'First image', text: 'It works on your laptop. Put the app in an image, so it works everywhere.', blocks: ['slim', 'all', 'install'] },
+  { id: 'edits', name: 'Small edits', text: 'You change one word, and wait half a minute for the build. Every time.', blocks: ['slim', 'list', 'install', 'all'], edit: 2 },
+  { id: 'root', name: 'Not as root', text: 'If someone breaks into the app, they shouldn’t be able to do everything.', blocks: ['slim', 'list', 'install', 'all', 'user'], edit: 2, user: true },
+  { id: 'password', name: 'The password', text: 'The app now uses a private package, and npm needs a password to download it. The code must be compiled too. Nobody who gets the image may find the password.', blocks: ['slim', 'list', 'key', 'install', 'unkey', 'all', 'compile', 'fresh', 'result', 'user'], edit: 15, user: true, secret: true, compiled: true },
+  { id: 'light', name: 'Lose the weight', text: 'One package now needs build tools, and only the full Linux has them. But the image must stay small.', blocks: ['slim', 'full', 'list', 'key', 'install', 'unkey', 'all', 'compile', 'fresh', 'result', 'user'], edit: 15, user: true, secret: true, compiled: true, tools: true, size: 250 },
+  { id: 'free', name: 'Free play', text: 'All blocks and no goals. What’s the smallest image you can make? And the slowest build?', blocks: Object.keys(blocks) },
+]
+
+const solved = solvedOrders('image-solved')
+let order = orders[0]
+let stack = []
+let picked = null
+let busy = false
+let last = null // Result of the latest build, until the stack changes.
+
+/** Builds the image once. Returns why it failed, or what is in the image. */
+function assemble(list, rules) {
+  const parts = [] // A new part starts at every FROM. Only the last one becomes the image.
+  const fail = (at, why) => ({ at, why, parts })
+  for (const [i, key] of list.entries()) {
+    const block = blocks[key]
+    if (block.base) {
+      parts.push({ base: key, has: new Set(), size: block.size, user: false, leaked: false })
+      continue
+    }
+    const part = parts.at(-1)
+    if (!part) return fail(i, 'there’s nothing to work in yet. An image starts with a Linux block.')
+    const { has } = part
+    const files = has.has('list') || has.has('all')
+    if (key === 'install') {
+      if (!files) return fail(i, 'npm can’t find the package list. Copy it first.')
+      if (part.user) return fail(i, 'a normal user may not write in this folder. Do this before you switch users.')
+      if (rules.secret && !has.has('key')) return fail(i, 'npm may not download the private package without the password.')
+      if (rules.tools && part.base !== 'full') return fail(i, 'a package needs build tools, and the small Linux doesn’t have them.')
+    }
+    if (key === 'compile') {
+      if (!has.has('all')) return fail(i, 'there’s no code to compile yet.')
+      if (!has.has('install')) return fail(i, 'the compiler is one of the packages, and they aren’t installed yet.')
+      if (part.user) return fail(i, 'a normal user may not write in this folder. Do this before you switch users.')
+    }
+    if (key === 'unkey' && part.user && has.has('key')) return fail(i, 'a normal user may not delete this file.')
+    if (key === 'result' && !parts.slice(0, -1).some((p) => p.has.has('compile'))) {
+      return fail(i, parts.length > 1 ? 'nothing was compiled in an earlier part.' : 'there’s no earlier part to copy from. It needs a second start above it.')
+    }
+    if (key === 'unkey') has.delete('key')
+    else has.add(key)
+    if (key === 'key') part.leaked = true // Stays in the layer, even when it is deleted later.
+    if (key === 'unkey') part.hidden = part.leaked
+    if (key === 'user') part.user = true
+    part.size += block.size
+  }
+  const image = parts.at(-1)
+  if (!image) return fail(0, 'there’s nothing to build yet.')
+  const { has } = image
+  let why = null
+  if (!has.has('result')) {
+    if (!has.has('all')) why = 'there’s no code in the image.'
+    else if (!has.has('install')) why = 'the packages aren’t installed.'
+    else if (rules.compiled && !has.has('compile')) why = 'the code isn’t compiled.'
+  }
+  return { at: null, why, parts, image }
+}
+
+/** Which layers must be built again when this file changes. Without a file, all of them. */
+function rebuilt(list, file) {
+  const result = []
+  let dirty = false
+  let compiled = false // Whether an earlier part made a new result.
+  for (const key of list) {
+    const block = blocks[key]
+    if (block.base) dirty = false
+    if (!file || block.uses?.includes(file) || (key === 'result' && compiled)) dirty = true
+    if (key === 'compile') compiled = dirty
+    result.push(dirty)
+  }
+  return result
+}
+
+const seconds = (list, file) => list.reduce((sum, key, i) => sum + (rebuilt(list, file)[i] ? blocks[key].time : 0), 0)
+const show = (s) => `${s < 10 ? Number(s.toFixed(1)) : Math.round(s)} s`
+
+function judge(rules, list) {
+  const built = assemble(list, rules)
+  const works = built.at === null && !built.why
+  const edit = seconds(list, 'code')
+  const goals = [['The app starts', works]]
+  if (rules.edit) goals.push([`A small edit builds within ${rules.edit} seconds`, works && edit <= rules.edit])
+  if (rules.user) goals.push(['The app doesn’t run as root', works && built.image.user])
+  if (rules.secret) goals.push(['The password isn’t in the image', works && !built.image.leaked])
+  if (rules.size) goals.push([`At most ${rules.size} MB`, works && built.image.size <= rules.size])
+  return { ...built, works, edit, goals, solved: goals.every(([, ok]) => ok) }
+}
+
+/** Moves the picked block to position "at". */
+function place(at) {
+  const key = picked
+  const others = (list) => list.filter((k) => k !== key)
+  stack = [...others(stack.slice(0, at)), key, ...others(stack.slice(at))]
+  changed(key)
+}
+
+function takeOut() {
+  const key = picked
+  stack = stack.filter((k) => k !== key)
+  changed(key)
+}
+
+function changed(focus) {
+  picked = null
+  last = null
+  $('#result').textContent = ''
+  $('#nextOrder').hidden = true
+  draw()
+  if (focus) $(`[data-block="${focus}"]`).focus({ preventScroll: true })
+}
+
+function pick(key) {
+  picked = picked === key ? null : key
+  draw()
+  $(`[data-block="${key}"]`).focus({ preventScroll: true })
+}
+
+function find(under, y) {
+  const slot = under.closest('.slot') || under.closest('#blocks')
+  if (slot || !under.closest('#board')) return slot
+  const block = under.closest('[data-block]')
+  if (!block) return [...document.querySelectorAll('#board .slot')].at(-1) // Beside the blocks: at the end.
+  const { top, height } = block.getBoundingClientRect()
+  const at = stack.indexOf(block.dataset.block) + (y > top + height / 2 ? 1 : 0)
+  return $(`#board .slot[data-at="${at}"]`)
+}
+
+function drop(target) {
+  if (target?.matches('.slot')) return place(Number(target.dataset.at))
+  if (target) return takeOut()
+  picked = null
+  draw()
+}
+
+function blockButton(key, placed) {
+  const block = blocks[key]
+  const button = el('button', `block ${block.kind}`)
+  button.dataset.block = key
+  button.disabled = busy
+  button.setAttribute('aria-pressed', picked === key)
+  button.append(el('strong', '', block.name), el('span', 'minutes', placed ? '' : block.time >= 1 ? show(block.time) : ''), el('span', 'does', placed ? block.line : block.about))
+  button.addEventListener('click', () => pick(key))
+  draggable(button, { start: () => { picked = key; draw() }, find, drop })
+  return button
+}
+
+function slot(at) {
+  const button = el('button', 'slot', stack.length ? '+' : 'Put your first block here')
+  button.disabled = !picked || busy
+  button.dataset.at = at
+  button.setAttribute('aria-label', !stack.length ? 'Put your first block here' : at ? `Below ${blocks[stack[at - 1]].name}` : 'At the top')
+  button.addEventListener('click', () => place(at))
+  return button
+}
+
+function draw() {
+  const done = solved.read()
+  $('#orders').replaceChildren(...orders.map((o) => {
+    const button = el('button', '', (done.includes(o.id) ? '✓ ' : '') + o.name)
+    button.setAttribute('aria-pressed', o === order)
+    button.disabled = busy
+    button.addEventListener('click', () => { open(o); $('#orders [aria-pressed="true"]').focus() })
+    return button
+  }))
+  $('#orderName').textContent = order.name
+  $('#orderText').textContent = order.text
+
+  const left = order.blocks.filter((key) => !stack.includes(key))
+  $('#blocks').replaceChildren(...(left.length ? left.map((key) => blockButton(key)) : [el('p', 'soft', 'All blocks are in the image.')]))
+
+  const pieces = [slot(0)]
+  const start = stack.findLastIndex((key) => blocks[key].base)
+  stack.forEach((key, i) => {
+    if (i === start && i > 0) pieces.push(el('p', 'soft small cutline', 'Only what comes below is in the image.'))
+    pieces.push(blockButton(key, true), slot(i + 1))
+  })
+  $('#board').replaceChildren(...pieces)
+  $('#board').classList.toggle('picking', !!picked)
+
+  const text = picked ? `${blocks[picked].name}: ${blocks[picked].about} Now choose a place in the image.` : 'Drag a block to the image, or click it and then click a place.'
+  if ($('#picked').textContent !== text) $('#picked').textContent = text
+  $('#out').hidden = !picked || !stack.includes(picked)
+  $('#cancel').hidden = !picked
+  $('#send').disabled = $('#empty').disabled = busy || !stack.length
+  $('#dockerfile').textContent = file()
+  drawResult()
+}
+
+function drawResult() {
+  const now = last || judge(order, [])
+  $('#goals').hidden = order.id === 'free'
+  $('#goals').replaceChildren(...now.goals.map(([text, ok]) => el('li', last && ok ? 'done' : '', `${last && ok ? '✓' : '○'} ${text}`)))
+  const works = last && last.works
+  const edit = works && last.edit
+  const facts = [
+    ['First build', works && show(seconds(stack)), ''],
+    ['After you edit the code', works && show(edit), edit <= (order.edit || 15) ? 'ok' : 'bad'],
+    ['After you add a package', works && show(seconds(stack, 'package')), ''],
+    ['Size', works && `${last.image.size} MB`, !order.size ? '' : last && works && last.image.size <= order.size ? 'ok' : 'bad'],
+    ['Runs as', works && (last.image.user ? 'A normal user' : 'Root'), works && last.image.user ? 'ok' : order.user ? 'bad' : ''],
+  ]
+  if (order.blocks.includes('key')) facts.push(['Password', works && (last.image.leaked ? 'Anyone can read it' : 'Not in the image'), works && last.image.leaked ? 'bad' : 'ok'])
+  $('#facts').replaceChildren(...facts.map(([name, value, state]) => {
+    const row = el('div', `node still ${value ? state : ''}`)
+    row.append(el('strong', '', name), el('span', 'state', value || (last ? 'No image' : 'Not built yet')))
+    return row
+  }))
+}
+
+function file() {
+  if (!stack.length) return '# Your Dockerfile appears here\n# as you build it.'
+  const starts = stack.map((key, i) => (blocks[key].base ? i : -1)).filter((i) => i >= 0)
+  const lines = []
+  let ready = false // Whether the last part has compiled code.
+  stack.forEach((key, i) => {
+    if (blocks[key].base) {
+      ready = false
+      const end = starts.find((s) => s > i) ?? stack.length
+      const named = end < stack.length && stack.slice(i, end).includes('compile')
+      lines.push(...(i ? [''] : []), blocks[key].line + (named ? ' AS build' : ''), 'WORKDIR /app')
+    } else lines.push(blocks[key].line)
+    if (['compile', 'result'].includes(key)) ready = true
+  })
+  return [...lines, `CMD ["node", "${ready ? 'dist/' : ''}server.js"]`].join('\n')
+}
+
+/** One sentence about the most important thing to fix, or a compliment. */
+function verdict(now) {
+  if (now.at !== null) return `“${blocks[stack[now.at]].name}” fails: ${now.why}`
+  if (now.why) return `The image is built, but the app doesn’t start: ${now.why}`
+  if (order.id === 'free') return `It works: ${now.image.size} MB, and ${show(now.edit)} after a small edit.`
+  if (order.secret && now.image.leaked) {
+    return now.image.hidden
+      ? 'You deleted the password, but the layer above still has it. What if the image didn’t have that layer at all?'
+      : 'The password is in the image, so anyone who downloads it can read it.'
+  }
+  if (order.edit && now.edit > order.edit) return `One small edit costs ${show(now.edit)}, because everything below a changed layer is built again. Which slow block doesn’t need the code?`
+  if (order.user && !now.image.user) return 'It works, but the app runs as root. Where can you switch to a normal user?'
+  if (order.size && now.image.size > order.size) return `It works, but it’s ${now.image.size} MB. The last start decides what your image carries around.`
+  return `Solved! ${now.image.size} MB, and a small edit builds in ${show(now.edit)}.`
+}
+
+const rounds = [
+  [undefined, 'First build. Every layer is new.'],
+  ['package', 'You add a package and build again.'],
+  ['code', 'You edit the code and build again.'],
+]
+
+async function send() {
+  picked = null
+  busy = true
+  last = null
+  $('#result').className = 'result'
+  $('#nextOrder').hidden = true
+  draw()
+  const now = judge(order, stack)
+  const nodes = stack.map((key) => $(`[data-block="${key}"]`))
+  const mark = (node, state, text) => {
+    node.classList.remove('running', 'passed', 'stopped', 'fresh')
+    if (state) node.classList.add(state)
+    node.querySelector('.minutes').textContent = text
+  }
+  for (const [changedFile, title] of now.at === null ? rounds : rounds.slice(0, 1)) {
+    $('#result').textContent = title
+    nodes.forEach((node) => mark(node, '', ''))
+    const again = rebuilt(stack, changedFile)
+    for (const [i, key] of stack.entries()) {
+      if (again[i]) {
+        mark(nodes[i], 'running', 'Building…')
+        await sleep(110 + blocks[key].time * 18)
+      } else await sleep(50)
+      if (i === now.at) { mark(nodes[i], 'stopped', 'Failed'); break }
+      mark(nodes[i], again[i] ? 'fresh' : 'passed', again[i] ? `Built, ${show(blocks[key].time)}` : 'Reused')
+    }
+    if (now.at === null) await sleep(500)
+  }
+  busy = false
+  last = now
+  // Unlock the buttons, but keep what each layer did in view.
+  document.querySelectorAll('.block, #orders button').forEach((button) => { button.disabled = false })
+  $('#send').disabled = $('#empty').disabled = false
+  drawResult()
+  const win = now.solved && order.id !== 'free'
+  $('#result').textContent = verdict(now)
+  $('#result').className = `result ${now.solved ? 'won' : 'lost'}`
+  if (win) {
+    solved.add(order.id)
+    $('#nextOrder').hidden = false
+    $('#orders [aria-pressed="true"]').textContent = `✓ ${order.name}`
+  }
+  $('#send').focus({ preventScroll: true })
+}
+
+/** Opens an order. Blocks that it also has stay in the image. */
+function open(next) {
+  order = next
+  stack = stack.filter((key) => order.blocks.includes(key))
+  changed()
+}
+
+$('#out').addEventListener('click', takeOut)
+$('#cancel').addEventListener('click', () => pick(picked))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && picked) pick(picked) })
+$('#send').addEventListener('click', send)
+$('#empty').addEventListener('click', () => { stack = []; changed() })
+$('#nextOrder').addEventListener('click', () => {
+  open(orders[orders.indexOf(order) + 1])
+  $('.orders').scrollIntoView({ block: 'start' })
+  $('#orders [aria-pressed="true"]').focus({ preventScroll: true })
+})
+draw()
+</script>
+</body>
+</html>

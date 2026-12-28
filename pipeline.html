@@ -58,6 +58,7 @@
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
+<script src="blocks.js"></script>
 <script>
 // "needs" is what must be finished in an earlier step.
 const blocks = {
@@ -92,14 +93,13 @@ const orders = [
   { id: 'free', name: 'Free play', text: 'All blocks, all changes and no goals. Build the pipeline you would want, or the worst one you can think of.', blocks: Object.keys(blocks), changes: Object.keys(changes) },
 ]
 
-const STORE = 'pipeline-solved'
+const solved = solvedOrders('pipeline-solved')
 let order = orders[0]
 let steps = [] // Each step is a list of blocks that run at the same time.
 let picked = null
 let busy = false
 let last = null // Results of the latest run, until the pipeline changes.
 
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const minutesOf = (step) => Math.max(...step.map((key) => blocks[key].minutes))
 const total = () => steps.reduce((sum, step) => sum + minutesOf(step), 0)
 
@@ -142,23 +142,6 @@ function judge(goal, results, minutes) {
   return { list, good, live, few, solved: list.every(([, ok]) => ok) }
 }
 
-function solved() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE))
-    return Array.isArray(saved) ? saved : []
-  } catch {
-    return [] // Storage can be blocked or damaged. The page works without it.
-  }
-}
-
-function save(id) {
-  try {
-    localStorage.setItem(STORE, JSON.stringify([...new Set([...solved(), id])]))
-  } catch {
-    // Not saved, but the result is still on the screen.
-  }
-}
-
 /** Moves the picked block. "join" stacks it in a step, "new" makes a step before position "at". */
 function place(type, at) {
   const key = picked
@@ -199,7 +182,7 @@ function blockButton(key, withAbout) {
   button.append(el('strong', '', block.name), el('span', 'minutes', `${block.minutes} min`))
   if (withAbout) button.append(el('span', 'does', block.about))
   button.addEventListener('click', () => pick(key))
-  button.addEventListener('pointerdown', (event) => grab(event, key, button))
+  draggable(button, { start: () => { picked = key; draw() }, find, drop })
   return button
 }
 
@@ -215,7 +198,7 @@ function slot(type, at, text, label) {
 
 function draw() {
   const used = steps.flat()
-  const done = solved()
+  const done = solved.read()
   $('#orders').replaceChildren(...orders.map((o) => {
     const button = el('button', '', (done.includes(o.id) ? '✓ ' : '') + o.name)
     button.setAttribute('aria-pressed', o === order)
@@ -341,7 +324,7 @@ async function send() {
   $('#result').textContent = verdict(verdictOf)
   $('#result').className = `result ${verdictOf.solved ? 'won' : 'lost'}`
   if (win) {
-    save(order.id)
+    solved.add(order.id)
     $('#nextOrder').hidden = false
     const tab = $('#orders [aria-pressed="true"]')
     if (!tab.textContent.startsWith('✓')) tab.textContent = `✓ ${order.name}`
@@ -356,60 +339,19 @@ function open(next) {
   changed()
 }
 
-// Dragging, for a mouse. On a touch screen you tap a block and then a place, so scrolling keeps working.
-let dropped = false
-function grab(event, key, button) {
-  if (event.pointerType !== 'mouse' || event.button !== 0 || busy) return
-  const from = { x: event.clientX, y: event.clientY }
-  let ghost = null
-  let target = null
-
-  function find(x, y) {
-    const under = document.elementFromPoint(x, y)
-    if (!under) return null
-    const place = under.closest('.slot') || under.closest('.step')?.querySelector('.slot') || under.closest('#blocks')
-    if (place || !under.closest('#board')) return place
-    return $('#board').lastElementChild // Anywhere else on the board: at the end.
-  }
-
-  function move(e) {
-    if (!ghost) {
-      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return
-      ghost = button.cloneNode(true)
-      ghost.removeAttribute('data-block')
-      ghost.classList.add('ghost')
-      ghost.style.width = `${button.offsetWidth}px`
-      document.body.append(ghost)
-      picked = key
-      draw()
-    }
-    ghost.style.left = `${e.clientX}px`
-    ghost.style.top = `${e.clientY}px`
-    target?.classList.remove('over')
-    target = find(e.clientX, e.clientY)
-    target?.classList.add('over')
-  }
-
-  function drop(e) {
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', drop)
-    window.removeEventListener('pointercancel', drop)
-    if (!ghost) return // Just a click.
-    ghost.remove()
-    target?.classList.remove('over')
-    dropped = true
-    setTimeout(() => { dropped = false })
-    if (e.type === 'pointerup' && target?.matches('.slot')) place(target.dataset.type, Number(target.dataset.at))
-    else if (e.type === 'pointerup' && target) takeOut()
-    else { picked = null; draw() }
-  }
-
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', drop)
-  window.addEventListener('pointercancel', drop)
+/** The place on the page for a block that is dragged over this element. */
+function find(under) {
+  const place = under.closest('.slot') || under.closest('.step')?.querySelector('.slot') || under.closest('#blocks')
+  if (place || !under.closest('#board')) return place
+  return $('#board').lastElementChild // Anywhere else on the board: at the end.
 }
-// The click that follows a drag must not pick the block again.
-window.addEventListener('click', (event) => { if (dropped) event.stopPropagation() }, true)
+
+function drop(target) {
+  if (target?.matches('.slot')) return place(target.dataset.type, Number(target.dataset.at))
+  if (target) return takeOut()
+  picked = null
+  draw()
+}
 
 $('#out').addEventListener('click', takeOut)
 $('#cancel').addEventListener('click', () => pick(picked))
