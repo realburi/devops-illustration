@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git | DevOps, illustrated</title>
+<meta name="description" content="Work on the same files with other people, and put the changes together.">
+<meta property="og:title" content="Git | DevOps, illustrated">
+<meta property="og:description" content="Work on the same files with other people, and put the changes together.">
+<link rel="canonical" href="https://devops.bburi.dev/git.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/git.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="containers.html">Containers</a>
+    <a href="git.html" aria-current="page">Git</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="iac.html" title="Infrastructure as Code">IaC</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Git</h1>
+  <p class="intro">Git remembers every version of your files, and lets people work on them at the same time. You and Sam both work on this shop page. Make a branch, change something, and bring it back to main.</p>
+  <div id="simulation"></div>
+  <div class="gitbar">
+  <div class="controls">
+    <button id="branch">Create a branch</button>
+    <button id="commit">Commit</button>
+    <button id="push">Push</button>
+    <button id="merge">Merge into main</button>
+    <button id="reset">Start over</button>
+  </div>
+  <p id="status" role="status"></p>
+  </div>
+  <section class="panel"><h2>History</h2>
+    <div class="history" id="history" tabindex="0" role="group" aria-label="History, scrolls sideways"></div></section>
+  <div class="two" style="margin-top:1.25rem">
+    <section class="panel"><h2 id="mineTitle"></h2>
+      <pre class="code" id="mine" tabindex="0"></pre>
+      <div class="actions" id="edits"></div>
+      <div class="actions" id="choice" hidden><button class="main" id="keepMine">Keep mine</button><button id="keepSam">Keep Sam’s</button></div></section>
+    <section class="panel"><h2>Main, the version everyone shares</h2>
+      <pre class="code" id="shared" tabindex="0"></pre>
+      <div class="actions" id="sam"></div>
+      <div class="actions"><button id="undo">Undo the last change on main</button></div></section>
+  </div>
+  <section class="panel" style="margin-top:1.25rem"><h2>What you’d type</h2><pre class="console typed" id="typed" tabindex="0" aria-label="Git commands"></pre></section>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>A commit is saved on your own computer first. Others see it only after you push. That is why the circle has a dashed line until then.</p>
+    <p>If you and Sam change different lines, Git puts both changes together by itself. If you change the same line, it can’t know who is right, so it asks you. That’s a conflict. It’s normal, and nothing is broken.</p>
+    <p>Undoing doesn’t erase anything. It adds a new commit that does the opposite, so everyone can see what happened.</p>
+    <p>In most teams, a push also starts the automatic tests. That’s the next topic.</p></section>
+  <section style="margin-top:2.5rem"><h2>Words you’ll hear</h2>
+    <dl class="terms">
+      <div><dt>Repository</dt><dd>The project folder with its whole history. People often say repo.</dd></div>
+      <div><dt>Commit</dt><dd>A saved version, with a short message about what changed.</dd></div>
+      <div><dt>Branch</dt><dd>Your own line of commits, so unfinished work doesn’t bother anyone.</dd></div>
+      <div><dt>Push and pull</dt><dd>Send your commits to the shared server, and get the commits of others.</dd></div>
+      <div><dt>Merge</dt><dd>Put the changes of two branches together.</dd></div>
+      <div><dt>Pull request</dt><dd>Asking to merge your branch, so someone can look at it first. GitLab calls it a merge request.</dd></div>
+    </dl></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="containers.html">← Containers</a><a href="cicd.html">Next: CI/CD →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const parts = ['title', 'price', 'button']
+const mine = { title: ['Cosy winter shoes', 'New winter shoes', 'Winter shoes'], price: ['€70', '€65', '€80'], button: ['Order now', 'Get yours', 'Buy'] }
+const sams = { title: ['Warm winter shoes', 'Winter shoe sale'], price: ['€95', '€60'], button: ['Add to cart', 'Buy now'] }
+const START = { title: 'Winter shoes', price: '€80', button: 'Buy' }
+const line = {
+  title: (v) => `<h1>${v}</h1>`,
+  price: (v) => `<p class="price">${v}</p>`,
+  button: (v) => `<button>${v}</button>`,
+}
+
+let commits = [] // { row, who, text, parents, files, local, undo }, in the order they were made.
+let main = null // The newest commit on main.
+let branch = null // { tip, base, draft }. The base is the last commit from main that the branch has.
+let conflict = null // { left, files } while you choose between two versions.
+let quiet = false // Sam takes a break during the challenge.
+
+const say = (text) => { $('#status').textContent = text }
+const type = (text, className = '') => log($('#typed'), text, className)
+const changed = (from, to) => parts.filter((p) => from[p] !== to[p])
+const names = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0])
+const dirty = () => Boolean(branch && changed(branch.tip.files, branch.draft).length)
+const unpushed = () => commits.some((c) => c.local)
+const capital = (text) => text[0].toUpperCase() + text.slice(1)
+
+/** The file as lines. The parts are far enough apart that Git treats each as its own change. */
+const lines = (files) => [
+  ['title', line.title(files.title)],
+  ['', '<img src="shoes.jpg" alt="Brown shoes">'], ['', '<p>Keeps your feet dry.</p>'], ['', '<p>Made of wool and leather.</p>'], ['', '<p>Sizes 36 to 47.</p>'],
+  ['price', line.price(files.price)],
+  ['', '<p>Free delivery.</p>'], ['', '<p>Pay by card or invoice.</p>'], ['', '<p>Return within 30 days.</p>'], ['', '<p>In stock.</p>'],
+  ['button', line.button(files.button)],
+]
+
+/** Compares both versions with the one they started from, like Git does. */
+function combine(base, ours, theirs) {
+  const files = { ...ours }
+  const conflicts = []
+  for (const p of parts) {
+    if (theirs[p] === base[p] || theirs[p] === ours[p]) continue
+    if (ours[p] === base[p]) files[p] = theirs[p]
+    else conflicts.push(p)
+  }
+  return { files, conflicts }
+}
+
+function add(commit) {
+  commits.push(commit)
+  return commit
+}
+
+/** The next value in a list that isn't in use yet. */
+function next(list, current, avoid) {
+  for (let i = 1; i <= list.length; i++) {
+    const value = list[(list.indexOf(current) + i) % list.length]
+    if (value !== current && value !== avoid) return value
+  }
+}
+
+function drawHistory() {
+  const WIDTH = 92
+  const x = (c) => 46 + commits.indexOf(c) * WIDTH
+  const y = (c) => (c.row ? 142 : 58)
+  const svg = (tag, attributes, text = '') => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value)
+    node.textContent = text
+    return node
+  }
+  const width = Math.max(commits.length * WIDTH, 280)
+  const picture = svg('svg', { width, height: 200, role: 'img', 'aria-label': `${commits.length} commits. ${commits.map((c) => `${c.who}: ${c.text}, on ${c.row ? 'your branch' : 'main'}`).join('. ')}` })
+  for (const c of commits) {
+    c.parents.forEach((p) => {
+      const [x1, y1, x2, y2] = [x(p), y(p), x(c), y(c)]
+      // A line between branches bends next to the commit on your branch.
+      const bend = p.row === c.row ? `L${x2} ${y2}` : c.row ? `C${x1 + 46} ${y1} ${x1 + 26} ${y2} ${Math.min(x1 + WIDTH, x2)} ${y2} L${x2} ${y2}` : `L${x2 - WIDTH} ${y1} C${x2 - 26} ${y1} ${x2 - 46} ${y2} ${x2} ${y2}`
+      picture.append(svg('path', { d: `M${x1} ${y1} ${bend}`, class: p.row || c.row ? 'yours' : 'shared' }))
+    })
+  }
+  for (const c of commits) {
+    picture.append(svg('circle', { cx: x(c), cy: y(c), r: 13, class: `${c.row ? 'yours' : 'shared'}${c.local ? ' local' : ''}${c === commits.at(-1) ? ' newest' : ''}` }))
+    const top = c.row ? y(c) + 32 : y(c) - 38
+    picture.append(svg('text', { x: x(c), y: top }, c.text), svg('text', { x: x(c), y: top + 17, class: 'who' }, c.who))
+  }
+  $('#history').replaceChildren(picture)
+  $('#history').scrollLeft = width
+}
+
+function show(target, list) {
+  target.replaceChildren(...list.map(([text, on]) => el('span', on ? 'on' : '', text + '\n')))
+}
+
+function draw() {
+  drawHistory()
+  const busy = Boolean(conflict)
+  const ahead = branch && branch.tip.row && branch.tip !== branch.base
+  $('#mineTitle').textContent = busy ? 'Your branch, with a conflict' : branch ? 'Your branch' : 'Your copy of main'
+  const files = busy ? conflict.files : branch ? branch.draft : main.files
+  show($('#mine'), lines(files).flatMap(([part, text]) => {
+    if (!busy || !conflict.left.includes(part)) return [[text, !busy && branch && part && branch.draft[part] !== branch.tip.files[part]]]
+    return [['<<<<<<< HEAD', true], [line[part](branch.tip.files[part]), true], ['=======', true], [line[part](main.files[part]), true], ['>>>>>>> origin/main', true]]
+  }))
+  show($('#shared'), lines(main.files).map(([, text]) => [text]))
+  for (const button of $('#edits').children) button.disabled = !branch
+  for (const button of $('#sam').children) button.disabled = busy || quiet
+  $('#edits').hidden = busy
+  $('#choice').hidden = !busy
+  if (busy) {
+    $('#keepMine').textContent = `Keep mine: ${branch.tip.files[conflict.left[0]]}`
+    $('#keepSam').textContent = `Take Sam’s: ${main.files[conflict.left[0]]}`
+  }
+  const can = {
+    branch: !branch, commit: !busy && dirty(), push: !busy && unpushed(),
+    merge: !busy && ahead && !dirty() && !unpushed(),
+  }
+  for (const [id, yes] of Object.entries(can)) $('#' + id).disabled = !yes
+  // The most useful next step is blue.
+  const best = ['commit', 'push', 'merge', 'branch'].find((id) => can[id])
+  for (const id of Object.keys(can)) $('#' + id).className = id === best ? 'main' : ''
+  $('#undo').disabled = busy || !main.parents.length || main.undo
+}
+
+function reset() {
+  commits = []
+  main = add({ row: 0, who: 'Sam', text: 'First version', parents: [], files: { ...START } })
+  branch = null
+  conflict = null
+  $('#typed').replaceChildren()
+}
+
+function createBranch() {
+  branch = { tip: main, base: main, draft: { ...main.files } }
+  type('git switch main')
+  type('git pull')
+  type('git switch -c my-change')
+  say('You have your own branch now. Change something in your file. Nobody else will notice yet.')
+}
+
+function edit(part) {
+  branch.draft[part] = next(mine[part], branch.draft[part], main.files[part])
+  say(dirty() ? 'You changed your file, but Git hasn’t saved it yet. Commit it.' : 'Your file is back to the last version Git saved.')
+}
+
+function commit() {
+  const list = changed(branch.tip.files, branch.draft)
+  branch.tip = add({ row: 1, who: 'You', text: list.length > 1 ? `${list.length} changes` : capital(list[0]), parents: [branch.tip], files: { ...branch.draft }, local: true })
+  type(`git commit -am "Change the ${names(list)}"`)
+  say('Saved, but only on your computer. Push it to share it.')
+}
+
+function push() {
+  commits.forEach((c) => { c.local = false })
+  type('git push -u origin my-change')
+  say(dirty() ? 'Your commits are on the server. Your newest change isn’t, because it isn’t committed yet.' : 'Your branch is on the server, and others can look at it. Visitors still see main.')
+}
+
+function merge() {
+  const { files, conflicts } = combine(branch.base.files, branch.tip.files, main.files)
+  if (conflicts.length) {
+    conflict = { left: conflicts, files }
+    type('git fetch')
+    type('git merge origin/main')
+    type('CONFLICT (content): Merge conflict in index.html', 'bad')
+    return say(`You and Sam both changed the ${names(conflicts)}. Git can’t choose for you. Which one should stay?`)
+  }
+  const behind = main !== branch.base
+  main = add({ row: 0, who: 'You', text: 'Merge', parents: [main, branch.tip], files })
+  branch = null
+  type('# On GitHub: merge the pull request', 'soft')
+  say(behind ? 'Merged. Git kept Sam’s work and added yours.' : 'Merged. Your change is on main now, for everyone.')
+}
+
+function choose(who) {
+  const part = conflict.left.shift()
+  conflict.files[part] = (who === 'me' ? branch.tip : main).files[part]
+  if (conflict.left.length) return say(`Now the ${conflict.left[0]}. Which one should stay?`)
+  branch.tip = add({ row: 1, who: 'You', text: 'Solved', parents: [branch.tip, main], files: conflict.files, local: true })
+  branch.base = main
+  branch.draft = { ...conflict.files }
+  conflict = null
+  type('git commit -am "Solve the conflict with main"')
+  say('Conflict solved, and your branch has Sam’s other work too. Push it, then merge.')
+}
+
+function samChanges(part) {
+  main = add({ row: 0, who: 'Sam', text: capital(part), parents: [main], files: { ...main.files, [part]: next(sams[part], main.files[part]) } })
+  type(`# Sam changed the ${part} on main`, 'soft')
+  say(branch ? `Sam changed the ${part} on main. Your branch doesn’t have that yet, and that’s fine.` : `Sam changed the ${part} on main.`)
+}
+
+function undo() {
+  type('# On main', 'soft')
+  type(main.parents.length > 1 ? 'git revert -m 1 HEAD' : 'git revert HEAD')
+  type('git push')
+  main = add({ row: 0, who: 'You', text: 'Undo', parents: [main], files: { ...main.parents[0].files }, undo: true })
+  say('The last change is undone with a new commit. The old one stays in the history.')
+}
+
+for (const part of parts) {
+  const yours = el('button', '', `Change the ${part}`)
+  yours.addEventListener('click', () => { edit(part); draw() })
+  $('#edits').append(yours)
+  const theirs = el('button', '', `Sam changes the ${part}`)
+  theirs.addEventListener('click', () => { samChanges(part); draw() })
+  $('#sam').append(theirs)
+}
+for (const [id, action] of Object.entries({ branch: createBranch, commit, push, merge, undo, keepMine: () => choose('me'), keepSam: () => choose('sam') })) {
+  $('#' + id).addEventListener('click', () => { action(); draw() })
+}
+function fresh() {
+  reset()
+  say('Everyone starts with the same version. Create a branch to begin.')
+  draw()
+}
+$('#reset').addEventListener('click', fresh)
+
+challenge({
+  title: 'a busy Friday',
+  text: 'You were about to share your new price. Meanwhile, Sam changed three things on main, and the last one is a typo. Get your price live, keep Sam’s good work, and get rid of the typo.',
+  first: 'Look at main first. What did Sam do?',
+  hints: ['The typo is the newest change on main. You can undo exactly that one.', 'Then push your branch and merge it. You and Sam both changed the price, so Git will ask you which one stays.'],
+  begin() {
+    reset()
+    createBranch()
+    branch.draft.price = '€70'
+    commit()
+    samChanges('title')
+    samChanges('price')
+    samChanges('button')
+    main.files.button = 'Byu'
+    quiet = true
+    $('#reset').disabled = true
+    say('Your new price is saved on your computer. Sam changed the title, the price and the button.')
+    draw()
+  },
+  finish() {
+    quiet = false
+    $('#reset').disabled = false
+    draw()
+  },
+  check() {
+    const { title, price, button } = main.files
+    const goals = [['Your price, €70, is live', price === '€70'], ['Sam’s title is still there', title === 'Warm winter shoes'], ['The button says Buy', button === 'Buy']]
+    return { goals, won: goals.every(([, done]) => done) && 'Everyone’s good work is live, and the history shows how it got there.' }
+  },
+})
+fresh()
+</script>
+</body>
+</html>

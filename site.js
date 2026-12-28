@@ -96,7 +96,9 @@ function challenge({ title, text, first, hints, begin, finish = () => {}, check 
     timer = setInterval(look, 200)
     look()
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    $('.controls').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    // On a page where the controls stay in view, a marker shows where the simulation starts.
+    const top = $('#simulation') || $('.controls')
+    top.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   })
   hint.addEventListener('click', () => {
     result.textContent = `Hint: ${hints[used++]}`

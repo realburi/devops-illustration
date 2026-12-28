@@ -108,6 +108,25 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .version { font-family: var(--mono); font-size: 1.75rem; font-weight: 600; }
 .envs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
 
+/* Git: main is the upper line, your branch the lower one */
+.history { overflow-x: auto; }
+.history svg { display: block; }
+.history path { fill: none; stroke: var(--soft); stroke-width: 3; }
+.history circle { fill: var(--soft); stroke: var(--soft); stroke-width: 3; }
+.history path.yours { stroke: var(--branch); }
+.history circle.yours { fill: var(--branch); stroke: var(--branch); }
+.history circle.local { fill: var(--surface); stroke-dasharray: 5 4; }
+.history .newest { animation: appear .3s ease-out; }
+.history text { fill: var(--ink); font-size: .8125rem; font-weight: 500; text-anchor: middle; }
+.history .who { fill: var(--soft); font-weight: 400; }
+.history { --branch: light-dark(#7a3fb8, #b48be6); }
+/* The buttons and the message stay in view, because the file is further down. */
+.gitbar { position: sticky; top: 0; z-index: 1; margin-block: 1.25rem .75rem; padding-block: .75rem; background: var(--bg); }
+.gitbar .controls { gap: .5rem; margin: 0; }
+.gitbar p { min-height: 1.6em; margin-top: .6rem; }
+.console.typed { height: 11rem; }
+@keyframes appear { from { opacity: 0; } }
+
 /* Load balancer */
 .lb { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: stretch; margin-top: 1.25rem; }
 .lb > .box { display: grid; place-items: center; text-align: center; border-radius: 8px; background: var(--blue); color: var(--on-blue); font-weight: 600; padding: .75rem; }
@@ -328,6 +347,7 @@ summary { padding-block: .6rem; color: var(--blue); font-weight: 500; cursor: po
   .challenge.active { padding: .6rem .9rem; font-size: .9375rem; }
   .active .goals { display: block; }
   .path li { grid-template-columns: minmax(0, 1fr); padding-left: 3.25rem; }
+  .gitbar button { min-height: 40px; padding: 0 .7rem; font-size: .9375rem; } .gitbar p { min-height: 4.8em; font-size: .9375rem; }
   .side { display: contents; } .buildbar { order: 1; }
   .board { flex-direction: column; }
   .step { flex: none; }
