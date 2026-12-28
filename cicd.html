@@ -55,6 +55,9 @@
   <h2 style="margin-top:2rem">What’s running where</h2>
   <div class="envs" id="envs"></div>
   <div class="controls" style="margin-top:1.25rem"><button id="rollback" disabled>Roll back production</button></div>
+  <section class="panel challenge"><h2>Build your own pipeline</h2>
+    <p class="soft">Snap blocks together, send in good and bad changes, and see what gets through.</p>
+    <div class="actions"><a class="button" href="pipeline.html">Start building</a></div></section>
   <section class="lesson"><h2>What to notice</h2>
     <p>When a step fails, the later ones never run, so visitors stay on the last good version. The same build moves from development to staging to production. It isn’t rebuilt on the way, so what you tested is what you ship.</p>
     <p>Tests catch only what someone thought to test. When a bug gets through, rolling back is quick, because the previous version is already built. You can also push a fix, but that has to go through every step first.</p>

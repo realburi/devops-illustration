@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a pipeline | DevOps, illustrated</title>
+<meta name="description" content="Snap the blocks together, send in good and bad changes, and see what gets through.">
+<meta property="og:title" content="Build a pipeline | DevOps, illustrated">
+<meta property="og:description" content="Snap the blocks together, send in good and bad changes, and see what gets through.">
+<link rel="canonical" href="https://devops.bburi.dev/pipeline.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/pipeline.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html" aria-current="true">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Build a pipeline</h1>
+  <p class="intro">Snap the blocks together. Blocks next to each other run one after the other, and stacked blocks run at the same time. Then send in some changes and see what gets through.</p>
+  <div class="tabs orders" id="orders" role="group" aria-label="Orders"></div>
+  <section class="order"><h2 id="orderName"></h2><p class="soft" id="orderText"></p><ul class="goals" id="goals"></ul></section>
+  <section class="panel"><h2>Your blocks</h2><div class="blocks" id="blocks"></div></section>
+  <div class="picked"><p id="picked" role="status"></p><div class="actions"><button id="out">Take it out</button><button id="cancel">Cancel</button></div></div>
+  <section class="panel board" id="board" aria-label="Your pipeline"></section>
+  <div class="controls"><button class="main" id="send">Send in the changes</button><button id="empty">Empty the board</button><span class="soft" id="time"></span></div>
+  <p class="result" id="result" role="status"></p>
+  <div class="actions"><button class="main" id="nextOrder" hidden>Next order</button></div>
+  <div class="two" style="margin-top:1.5rem">
+    <section><h2>The changes</h2><div class="checks" id="changes" style="margin-top:.75rem"></div></section>
+    <section class="panel"><h2>.gitlab-ci.yml</h2><pre class="code" id="yaml" tabindex="0"></pre></section>
+  </div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>A check only helps if it runs before visitors get the change. After production, or at the same time, it can only tell you what already went wrong.</p>
+    <p>Quick checks go first, so people hear about a mistake within minutes. Checks that don’t need each other can run at the same time, which makes the pipeline faster without making it less safe.</p>
+    <p>No single block finds everything. A small release is the last safety net: a few visitors try the new version before everyone gets it.</p>
+    <p>The minutes are examples. The file is real GitLab CI, but the commands in it stand for your own.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="cicd.html">← CI/CD</a><a href="kubernetes.html">Next: Kubernetes →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+// "needs" is what must be finished in an earlier step.
+const blocks = {
+  style: { name: 'Style check', minutes: 1, kind: 'check', about: 'Finds typos and messy code.', job: ['script: npm run lint'] },
+  unit: { name: 'Unit tests', minutes: 3, kind: 'check', about: 'Tests small parts, such as the sums.', job: ['script: npm test'] },
+  scan: { name: 'Security scan', minutes: 2, kind: 'check', about: 'Looks for passwords and unsafe code.', job: ['script: ./scan'] },
+  build: { name: 'Build', minutes: 4, kind: 'make', about: 'Turns the code into something that runs.', job: ['script: npm run build', 'artifacts:', '  paths: [dist/]'] },
+  staging: { name: 'Staging', minutes: 2, kind: 'ship', needs: 'build', about: 'Puts it on a private copy of the shop.', job: ['script: ./deploy staging'] },
+  browser: { name: 'Browser tests', minutes: 6, kind: 'check', needs: 'staging', about: 'Clicks through the shop on staging.', job: ['script: npm run test:browser'] },
+  person: { name: 'Ask a person', minutes: 15, kind: 'check', needs: 'staging', about: 'Someone looks at staging and approves.', job: ['script: echo "Approved"', 'when: manual', 'allow_failure: false'] },
+  few: { name: 'Small release', minutes: 5, kind: 'ship', needs: 'build', about: 'Gives it to 5% of visitors and watches.', job: ['script: ./deploy production --visitors 5%'] },
+  production: { name: 'Production', minutes: 2, kind: 'ship', needs: 'build', about: 'Gives it to everyone.', job: ['script: ./deploy production'] },
+}
+const missing = { build: 'there’s nothing to deploy yet. It needs Build in an earlier step.', staging: 'there’s nothing to look at yet. It needs Staging in an earlier step.' }
+
+const changes = {
+  good: { name: 'A new page with photos', foundBy: [] },
+  typo: { name: 'A typo that breaks the code', foundBy: ['style', 'build'], harm: 'the shop doesn’t start' },
+  total: { name: 'A wrong total in the cart', foundBy: ['unit'], harm: 'visitors pay the wrong amount' },
+  password: { name: 'A password in the code', foundBy: ['scan'], harm: 'anyone can read the password' },
+  checkout: { name: 'A checkout button that does nothing', foundBy: ['browser', 'few'], harm: 'nobody can pay' },
+  slow: { name: 'A page that is slow when it’s busy', foundBy: ['few'], harm: 'the shop is slow for everyone' },
+  price: { name: 'A bike for 9 euros instead of 900', foundBy: ['person'], harm: 'the shop sells bikes for 9 euros' },
+}
+
+const orders = [
+  { id: 'first', name: 'First pipeline', text: 'A small shop still copies its files by hand. Get a change to its visitors automatically.', blocks: ['build', 'production'], changes: ['good'] },
+  { id: 'safe', name: 'Safety net', text: 'It went well, until somebody made a mistake. Let the good change through and stop the bad ones.', blocks: ['style', 'unit', 'scan', 'build', 'production'], changes: ['good', 'typo', 'total', 'password'] },
+  { id: 'fast', name: 'In a hurry', text: 'The team is tired of waiting. Keep it just as safe, but make it faster.', blocks: ['style', 'unit', 'scan', 'build', 'production'], changes: ['good', 'typo', 'total', 'password'], limit: 7 },
+  { id: 'busy', name: 'Busy shop', text: 'The shop is big now. Some problems only show up on a real page, or with real visitors.', blocks: ['style', 'unit', 'scan', 'build', 'staging', 'browser', 'few', 'production'], changes: ['good', 'total', 'password', 'checkout', 'slow'], limit: 20, few: 1 },
+  { id: 'person', name: 'Second pair of eyes', text: 'The shop sold a bike for 9 euros. No test noticed, but a person would have.', blocks: Object.keys(blocks), changes: ['good', 'total', 'password', 'checkout', 'slow', 'price'], limit: 30, few: 1 },
+  { id: 'free', name: 'Free play', text: 'All blocks, all changes and no goals. Build the pipeline you would want, or the worst one you can think of.', blocks: Object.keys(blocks), changes: Object.keys(changes) },
+]
+
+const STORE = 'pipeline-solved'
+let order = orders[0]
+let steps = [] // Each step is a list of blocks that run at the same time.
+let picked = null
+let busy = false
+let last = null // Results of the latest run, until the pipeline changes.
+
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const minutesOf = (step) => Math.max(...step.map((key) => blocks[key].minutes))
+const total = () => steps.reduce((sum, step) => sum + minutesOf(step), 0)
+
+/** Sends one change through the pipeline. Everything in a step runs, even when a neighbour fails. */
+function follow(pipeline, key) {
+  const change = changes[key]
+  const done = new Set()
+  const result = { key, minutes: 0, at: pipeline.length, stoppedBy: null, blocked: null, few: false, live: false }
+  for (const [i, step] of pipeline.entries()) {
+    result.minutes += minutesOf(step)
+    const passed = []
+    for (const block of step) {
+      if (blocks[block].needs && !done.has(blocks[block].needs)) result.blocked ||= block
+      else {
+        if (block === 'few') result.few = true
+        if (change.foundBy.includes(block)) result.stoppedBy ||= block
+        else passed.push(block)
+      }
+    }
+    passed.forEach((block) => done.add(block))
+    if (done.has('production')) result.live = true
+    if (result.stoppedBy || result.blocked) {
+      result.at = i
+      break
+    }
+  }
+  return result
+}
+
+/** Checks the results against the goals of an order. */
+function judge(goal, results, minutes) {
+  const good = results.find((r) => r.key === 'good')
+  const bad = results.filter((r) => r.key !== 'good')
+  const live = bad.filter((r) => r.live).length
+  const few = bad.filter((r) => r.few && !r.live).length
+  const list = [['The good change reaches everyone', good.live && !good.blocked]]
+  if (bad.length) list.push(['No bad change reaches everyone', !live])
+  if (goal.few) list.push([`At most ${goal.few} bad change reaches a few visitors`, live + few <= goal.few])
+  if (goal.limit) list.push([`Ready within ${goal.limit} minutes`, minutes > 0 && minutes <= goal.limit])
+  return { list, good, live, few, solved: list.every(([, ok]) => ok) }
+}
+
+function solved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE))
+    return Array.isArray(saved) ? saved : []
+  } catch {
+    return [] // Storage can be blocked or damaged. The page works without it.
+  }
+}
+
+function save(id) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify([...new Set([...solved(), id])]))
+  } catch {
+    // Not saved, but the result is still on the screen.
+  }
+}
+
+/** Moves the picked block. "join" stacks it in a step, "new" makes a step before position "at". */
+function place(type, at) {
+  const key = picked
+  const next = steps.map((step) => step.filter((k) => k !== key))
+  if (type === 'join') next[at].push(key)
+  else next.splice(at, 0, [key])
+  steps = next.filter((step) => step.length)
+  changed(key)
+}
+
+function takeOut() {
+  const key = picked
+  steps = steps.map((step) => step.filter((k) => k !== key)).filter((step) => step.length)
+  changed(key)
+}
+
+function changed(focus) {
+  picked = null
+  last = null
+  $('#result').textContent = ''
+  $('#nextOrder').hidden = true
+  draw()
+  if (focus) $(`[data-block="${focus}"]`).focus({ preventScroll: true })
+}
+
+function pick(key) {
+  picked = picked === key ? null : key
+  draw()
+  $(`[data-block="${key}"]`).focus({ preventScroll: true })
+}
+
+function blockButton(key, withAbout) {
+  const block = blocks[key]
+  const button = el('button', `block ${block.kind}`)
+  button.dataset.block = key
+  button.disabled = busy
+  button.setAttribute('aria-pressed', picked === key)
+  button.append(el('strong', '', block.name), el('span', 'minutes', `${block.minutes} min`))
+  if (withAbout) button.append(el('span', 'does', block.about))
+  button.addEventListener('click', () => pick(key))
+  button.addEventListener('pointerdown', (event) => grab(event, key, button))
+  return button
+}
+
+function slot(type, at, text, label) {
+  const button = el('button', `slot ${type}`, text)
+  button.disabled = !picked || busy
+  button.dataset.type = type
+  button.dataset.at = at
+  button.setAttribute('aria-label', label)
+  button.addEventListener('click', () => place(type, at))
+  return button
+}
+
+function draw() {
+  const used = steps.flat()
+  const done = solved()
+  $('#orders').replaceChildren(...orders.map((o) => {
+    const button = el('button', '', (done.includes(o.id) ? '✓ ' : '') + o.name)
+    button.setAttribute('aria-pressed', o === order)
+    button.disabled = busy
+    button.addEventListener('click', () => { open(o); $('#orders [aria-pressed="true"]').focus() })
+    return button
+  }))
+  $('#orderName').textContent = order.name
+  $('#orderText').textContent = order.text
+
+  const left = order.blocks.filter((key) => !used.includes(key))
+  $('#blocks').replaceChildren(...(left.length ? left.map((key) => blockButton(key, true)) : [el('p', 'soft', 'All blocks are on the board.')]))
+
+  const parts = [slot('new', 0, steps.length ? '+' : 'Put your first block here', steps.length ? 'New first step' : 'Put your first block here')]
+  steps.forEach((step, i) => {
+    const column = el('div', 'step')
+    column.dataset.at = i
+    column.append(el('div', 'soft small', `Step ${i + 1}, ${minutesOf(step)} min`), ...step.map((key) => blockButton(key)))
+    column.append(slot('join', i, '+ same time', `Same time as step ${i + 1}`))
+    parts.push(column, slot('new', i + 1, '+', `New step after step ${i + 1}`))
+  })
+  $('#board').replaceChildren(...parts)
+  $('#board').classList.toggle('picking', !!picked)
+
+  const text = picked ? `${blocks[picked].name}: ${blocks[picked].about} Now choose a place on the board.` : 'Drag a block to the board, or click it and then click a place.'
+  if ($('#picked').textContent !== text) $('#picked').textContent = text
+  $('#out').hidden = !picked || !used.includes(picked)
+  $('#cancel').hidden = !picked
+  $('#send').disabled = $('#empty').disabled = busy || !steps.length
+  $('#time').textContent = steps.length ? `A change takes ${count(total(), 'minute')}.` : ''
+  drawGoals()
+  drawChanges()
+  $('#yaml').textContent = file()
+}
+
+function drawGoals() {
+  const results = last || order.changes.map((key) => follow([], key))
+  const { list } = judge(order, results, total())
+  $('#goals').hidden = order.id === 'free'
+  $('#goals').replaceChildren(...list.map(([text, ok]) => el('li', last && ok ? 'done' : '', `${last && ok ? '✓' : '○'} ${text}`)))
+}
+
+/** The state and the text for one change after a run. */
+function outcome(r) {
+  const change = changes[r.key]
+  const by = r.stoppedBy && blocks[r.stoppedBy].name
+  if (r.key === 'good') {
+    if (r.live) return ['ok', `Live after ${count(r.minutes, 'minute')}`]
+    return ['bad', r.blocked ? `Stuck: ${blocks[r.blocked].name} can’t start` : r.few ? 'Only 5% of visitors have it' : 'Never reached visitors']
+  }
+  if (r.live) return ['bad', by ? `${by} found it too late: ${change.harm}` : `Got through: ${change.harm}`]
+  if (r.few) return ['run', by ? `5% of visitors saw it, then ${by} stopped it` : '5% of visitors have it']
+  if (by) return ['ok', `${by} stopped it after ${count(r.minutes, 'minute')}`]
+  return ['', r.blocked ? `Stuck: ${blocks[r.blocked].name} can’t start` : 'Never reached visitors']
+}
+
+function drawChanges(upTo = Infinity) {
+  $('#changes').replaceChildren(...order.changes.map((key) => {
+    const r = last && last.find((x) => x.key === key)
+    const finished = r && (upTo === Infinity || r.at <= upTo)
+    const [state, text] = finished ? outcome(r) : ['', r ? `In step ${upTo + 2}` : 'Waiting']
+    const row = el('div', `node still ${state}`)
+    row.append(el('strong', '', changes[key].name), el('span', 'state', text))
+    return row
+  }))
+}
+
+function file() {
+  if (!steps.length) return '# Your pipeline appears here\n# as you build it.'
+  const lines = ['stages:', ...steps.map((_, i) => `  - step-${i + 1}`)]
+  steps.forEach((step, i) => step.forEach((key) => {
+    lines.push('', `${blocks[key].name.toLowerCase().replaceAll(' ', '-')}:`, `  stage: step-${i + 1}`, ...blocks[key].job.map((line) => `  ${line}`))
+  }))
+  return lines.join('\n')
+}
+
+/** One sentence about the most important thing to fix, or a compliment. */
+function verdict({ good, live, few, solved: ok }) {
+  if (good.blocked) return `${blocks[good.blocked].name} can’t start: ${missing[blocks[good.blocked].needs]}`
+  if (!good.live) return good.few ? 'Only 5% of visitors have the good change. Add Production to give it to everyone.' : 'Nothing reaches your visitors yet. Add Production.'
+  if (live) {
+    const late = last.some((r) => r.live && r.stoppedBy)
+    return `${count(live, 'bad change')} reached everyone. ${late ? 'A check found a problem when it was already live. What should come first?' : 'Look at what got through. Which block would find it?'}`
+  }
+  if (order.few && few > order.few) return `${count(few, 'bad change')} reached a few visitors. Which of them could be stopped before the small release?`
+  if (order.limit && total() > order.limit) return `It’s safe, but it takes ${total()} minutes, and the goal is ${order.limit}. Which blocks don’t have to wait for each other?`
+  if (order.id === 'free') return 'No bad change reached everyone. That’s a pipeline to be proud of.'
+  return ok ? `Solved! A change is live in ${count(total(), 'minute')}.` : ''
+}
+
+async function send() {
+  picked = null
+  busy = true
+  last = null
+  $('#result').textContent = ''
+  $('#result').className = 'result'
+  $('#nextOrder').hidden = true
+  draw()
+  const results = order.changes.map((key) => follow(steps, key))
+  last = results
+  drawChanges(-1)
+  for (const [i, step] of steps.entries()) {
+    if (!results.some((r) => r.at >= i)) break
+    const nodes = step.map((key) => $(`[data-block="${key}"]`))
+    nodes.forEach((node) => node.classList.add('running'))
+    await sleep(300 + minutesOf(step) * 80)
+    step.forEach((key, j) => {
+      const stopped = results.filter((r) => r.at === i && changes[r.key].foundBy.includes(key) && r.blocked !== key).length
+      const stuck = results.some((r) => r.at === i && r.blocked === key)
+      nodes[j].classList.replace('running', stuck || stopped ? 'stopped' : 'passed')
+      nodes[j].querySelector('.minutes').textContent = stuck ? 'Can’t start' : stopped ? `Stopped ${stopped}` : 'Passed'
+    })
+    drawChanges(i)
+  }
+  busy = false
+  const verdictOf = judge(order, results, total())
+  // Unlock the buttons, but keep what each block did on the board.
+  document.querySelectorAll('.block, #orders button').forEach((button) => { button.disabled = false })
+  $('#send').disabled = $('#empty').disabled = false
+  drawGoals()
+  drawChanges()
+  const win = verdictOf.solved && order.id !== 'free'
+  $('#result').textContent = verdict(verdictOf)
+  $('#result').className = `result ${verdictOf.solved ? 'won' : 'lost'}`
+  if (win) {
+    save(order.id)
+    $('#nextOrder').hidden = false
+    const tab = $('#orders [aria-pressed="true"]')
+    if (!tab.textContent.startsWith('✓')) tab.textContent = `✓ ${order.name}`
+  }
+  $('#send').focus({ preventScroll: true })
+}
+
+/** Opens an order. Blocks that it also has stay on the board. */
+function open(next) {
+  order = next
+  steps = steps.map((step) => step.filter((key) => order.blocks.includes(key))).filter((step) => step.length)
+  changed()
+}
+
+// Dragging, for a mouse. On a touch screen you tap a block and then a place, so scrolling keeps working.
+let dropped = false
+function grab(event, key, button) {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || busy) return
+  const from = { x: event.clientX, y: event.clientY }
+  let ghost = null
+  let target = null
+
+  function find(x, y) {
+    const under = document.elementFromPoint(x, y)
+    if (!under) return null
+    const place = under.closest('.slot') || under.closest('.step')?.querySelector('.slot') || under.closest('#blocks')
+    if (place || !under.closest('#board')) return place
+    return $('#board').lastElementChild // Anywhere else on the board: at the end.
+  }
+
+  function move(e) {
+    if (!ghost) {
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return
+      ghost = button.cloneNode(true)
+      ghost.removeAttribute('data-block')
+      ghost.classList.add('ghost')
+      ghost.style.width = `${button.offsetWidth}px`
+      document.body.append(ghost)
+      picked = key
+      draw()
+    }
+    ghost.style.left = `${e.clientX}px`
+    ghost.style.top = `${e.clientY}px`
+    target?.classList.remove('over')
+    target = find(e.clientX, e.clientY)
+    target?.classList.add('over')
+  }
+
+  function drop(e) {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', drop)
+    window.removeEventListener('pointercancel', drop)
+    if (!ghost) return // Just a click.
+    ghost.remove()
+    target?.classList.remove('over')
+    dropped = true
+    setTimeout(() => { dropped = false })
+    if (e.type === 'pointerup' && target?.matches('.slot')) place(target.dataset.type, Number(target.dataset.at))
+    else if (e.type === 'pointerup' && target) takeOut()
+    else { picked = null; draw() }
+  }
+
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', drop)
+  window.addEventListener('pointercancel', drop)
+}
+// The click that follows a drag must not pick the block again.
+window.addEventListener('click', (event) => { if (dropped) event.stopPropagation() }, true)
+
+$('#out').addEventListener('click', takeOut)
+$('#cancel').addEventListener('click', () => pick(picked))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && picked) pick(picked) })
+$('#send').addEventListener('click', send)
+$('#empty').addEventListener('click', () => { steps = []; changed() })
+$('#nextOrder').addEventListener('click', () => {
+  open(orders[orders.indexOf(order) + 1])
+  $('.orders').scrollIntoView({ block: 'start' })
+  $('#orders [aria-pressed="true"]').focus({ preventScroll: true })
+})
+draw()
+</script>
+</body>
+</html>

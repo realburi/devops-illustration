@@ -149,6 +149,7 @@ function send() {
   // A busy server gets a little slower with every extra request.
   const time = server.speed * (0.7 + Math.random() * 0.6) * (1 + 0.05 * (server.active.length - 1))
   const round = waits.round
+  const batch = recent // A new method starts a new list, so late answers don’t count for it.
   setTimeout(() => {
     if (server.up || !server.active.includes(request)) return
     server.active = server.active.filter((r) => r !== request) // Nobody there to answer.
@@ -160,7 +161,7 @@ function send() {
     server.active = server.active.filter((r) => r !== request)
     server.served++
     server.average = server.average * 0.8 + time * 0.2
-    recent.push(time)
+    batch.push(time)
     if (round === waits.round) { waits[method].total += time; waits[method].count++ }
     draw()
   }, 500 + time)
@@ -222,6 +223,7 @@ const lock = (on) => { $('#rate').disabled = $('#toggle').disabled = on }
 challenge({
   title: 'the slow server',
   text: 'It’s a busy day, and you can’t replace server 3 before tomorrow. Bring the average wait below 0.8 seconds, without losing a single request.',
+  first: 'Choose another method at the top, and watch the average.',
   hints: [
     'Watch the circles inside each server. Which server should get fewer of them?',
     'Counting unfinished requests helps, but it treats a fast and a slow server the same. Which method also looks at speed?',
@@ -243,13 +245,14 @@ challenge({
   },
   finish: () => lock(false),
   check() {
-    // The first answers all come from the fast server, so they say little.
-    const measured = recent.length >= 70
-    const wait = recent.slice(-50).reduce((sum, t) => sum + t, 0) / 50 / 1000
-    const fast = measured && wait < 0.8
+    // The first answers all come from the fast server, so a good average has to last.
+    const latest = recent.slice(-50)
+    const wait = latest.reduce((sum, t) => sum + t, 0) / latest.length / 1000
+    const good = recent.length >= 8 && wait < 0.8
+    const fast = good && recent.length >= 70
     return {
       goals: [
-        [`Average wait below 0.8 s: ${measured ? `now ${wait.toFixed(2)} s` : `measuring, ${recent.length} of 70`}`, fast],
+        [recent.length < 8 ? 'Average wait: measuring…' : `Average wait: ${wait.toFixed(2)} s, ${good ? 'keep it below 0.8 s' : 'must be below 0.8 s'}`, fast, good ? Math.min(1, recent.length / 70) : 0],
         ['No request lost', !lost],
       ],
       lost: lost && 'You lost a request. Until a health check notices that a server is down, the load balancer keeps sending visitors there.',

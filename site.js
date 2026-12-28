@@ -19,9 +19,10 @@ function log(target, text, className = '') {
 /**
  * A small puzzle that uses the simulation on the page. It fills #challenge.
  * begin() puts the simulation in its starting state, and finish() gives the controls back.
- * check() runs a few times per second and returns { goals: [[text, done]], lost, won }.
+ * check() runs a few times per second and returns { goals: [[text, done, progress]], lost, won }.
+ * While it runs, and until the result is closed, the panel is a slim bar that stays in view.
  */
-function challenge({ title, text, hints, begin, finish = () => {}, check }) {
+function challenge({ title, text, first, hints, begin, finish = () => {}, check }) {
   const box = $('#challenge')
   const heading = el('h2', '', `Challenge: ${title}`)
   heading.id = 'challengeTitle'
@@ -31,60 +32,76 @@ function challenge({ title, text, hints, begin, finish = () => {}, check }) {
   result.setAttribute('role', 'status')
   const main = el('button', 'main', 'Start the challenge')
   const hint = el('button', '', 'Hint')
+  const close = el('button', '', 'Close')
   const actions = el('div', 'actions')
-  actions.append(main, hint)
+  actions.append(main, hint, close)
   box.append(heading, about, list, result, actions)
   let timer = null
   let used = 0
 
-  function say(message, className = '') {
+  /** Shows the panel as "ready", "running", "won" or "lost". */
+  function show(state, message = '') {
+    box.className = `panel challenge ${state === 'ready' ? '' : `active ${state}`}`
+    main.className = state === 'running' ? '' : 'main'
+    main.textContent = { ready: 'Start the challenge', running: 'Stop' }[state] || 'Try again'
+    hint.hidden = state !== 'running'
+    close.hidden = !['won', 'lost'].includes(state)
     result.textContent = message
-    result.className = 'result ' + className
   }
 
   function stop() {
     clearInterval(timer)
     timer = null
-    box.classList.remove('active')
-    main.className = 'main'
-    main.textContent = 'Try again'
-    hint.hidden = true
     finish()
+  }
+
+  function leave() {
+    list.replaceChildren()
+    show('ready')
+    box.scrollIntoView({ block: 'nearest' })
   }
 
   function look() {
     const { goals, lost, won } = check()
-    goals.forEach(([goal, done], i) => {
-      const item = list.children[i] || list.appendChild(el('li'))
+    goals.forEach(([goal, done, progress], i) => {
+      let item = list.children[i]
+      if (!item) {
+        item = list.appendChild(el('li'))
+        item.append(el('span'))
+      }
       const label = `${done ? '✓' : '○'} ${goal}`
-      if (item.textContent !== label) item.textContent = label
+      if (item.firstChild.textContent !== label) item.firstChild.textContent = label
       item.className = done ? 'done' : ''
+      if (progress === undefined) return
+      const bar = item.querySelector('progress') || item.appendChild(el('progress'))
+      bar.setAttribute('aria-label', 'Progress')
+      bar.value = progress
     })
     if (!lost && !won) return
     stop()
-    say(lost ? `Not this time. ${lost}` : `You did it! ${won}`, lost ? 'lost' : 'won')
+    if (lost) show('lost', `Not this time. ${lost}`)
+    else show('won', `You did it! ${won}`)
   }
 
   main.addEventListener('click', () => {
     if (timer) {
       stop()
-      return say('Stopped.')
+      return leave()
     }
     list.replaceChildren()
     used = 0
-    say('')
+    hint.disabled = false
     begin()
-    box.classList.add('active')
-    main.className = ''
-    main.textContent = 'Stop'
-    hint.hidden = hint.disabled = false
+    show('running', first)
     timer = setInterval(look, 200)
     look()
-    $('.controls').scrollIntoView({ block: 'start' })
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    $('.controls').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   })
   hint.addEventListener('click', () => {
-    say(`Hint: ${hints[used++]}`)
+    result.textContent = `Hint: ${hints[used++]}`
     hint.disabled = used === hints.length
   })
-  hint.hidden = true
+  close.addEventListener('click', leave)
+  show('ready')
 }

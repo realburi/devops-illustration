@@ -243,6 +243,7 @@ const UPDATE = 4000 // How long a server must be off to install its updates.
 challenge({
   title: 'maintenance night',
   text: 'All three servers need an update, and a new version of the website is waiting too. A server is updated once it has been off for 4 seconds. Two pods must be ready at all times, or visitors have to wait.',
+  first: 'Turn off a server when you’re ready, or prepare something first.',
   hints: [
     'After a server comes back, look where the pods are. Kubernetes doesn’t move them back by itself.',
     'You could run more copies tonight, so that losing one server hurts less.',
