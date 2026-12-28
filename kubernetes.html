@@ -23,14 +23,14 @@
 <header>
   <nav class="wrap" aria-label="Topics">
     <a class="home" href="index.html">DevOps, illustrated</a>
-    <a href="iac.html">Infrastructure as Code</a>
-    <a href="ansible.html">Ansible</a>
-    <a href="containers.html">Containers</a>
-    <a href="cicd.html">CI/CD</a>
-    <a href="kubernetes.html" aria-current="page">Kubernetes</a>
     <a href="dns.html">DNS and HTTPS</a>
     <a href="load-balancer.html">Load balancing</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
     <a href="monitoring.html">Monitoring</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="kubernetes.html" aria-current="page">Kubernetes</a>
     <a href="on-call.html">On call</a>
   </nav>
 </header>
@@ -57,7 +57,7 @@
     <p>Nobody tells Kubernetes to replace a pod. It keeps comparing what you asked for with what is running, and fixes the difference.</p>
     <p>A new version is rolled out one pod at a time, and an old pod is removed only when a new one is ready. So a broken version gets stuck, while the old one keeps serving visitors.</p>
     <p>This is sped up. In a real cluster it usually takes several minutes before pods on a lost server are replaced. The file is shortened too: Kubernetes needs a readiness check to know that a pod really works.</p></section>
-  <nav class="next" aria-label="Previous and next topic"><a href="cicd.html">← CI/CD</a><a href="dns.html">Next: DNS and HTTPS →</a></nav>
+  <nav class="next" aria-label="Previous and next topic"><a href="ansible.html">← Ansible</a><a href="on-call.html">Next: On call →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>

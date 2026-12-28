@@ -23,14 +23,14 @@
 <header>
   <nav class="wrap" aria-label="Topics">
     <a class="home" href="index.html">DevOps, illustrated</a>
-    <a href="iac.html" aria-current="page">Infrastructure as Code</a>
-    <a href="ansible.html">Ansible</a>
-    <a href="containers.html">Containers</a>
-    <a href="cicd.html">CI/CD</a>
-    <a href="kubernetes.html">Kubernetes</a>
     <a href="dns.html">DNS and HTTPS</a>
     <a href="load-balancer.html">Load balancing</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
     <a href="monitoring.html">Monitoring</a>
+    <a href="iac.html" aria-current="page">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="kubernetes.html">Kubernetes</a>
     <a href="on-call.html">On call</a>
   </nav>
 </header>
@@ -62,7 +62,7 @@
     <p>Applying twice changes nothing the second time. Things are created in order, because a server needs a network first, and removed in the opposite order.</p>
     <p>If someone changes the firewall by hand, it no longer matches the code. That is called drift, and the next apply puts it back. So make changes in the code, or they won’t last.</p>
     <p>The code is shortened Terraform for AWS. A real setup needs more settings, such as passwords and which system the server runs. Changing the size of a real server also restarts it.</p></section>
-  <nav class="next" aria-label="Previous and next topic"><a href="index.html">← All topics</a><a href="ansible.html">Next: Ansible →</a></nav>
+  <nav class="next" aria-label="Previous and next topic"><a href="monitoring.html">← Monitoring</a><a href="ansible.html">Next: Ansible →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>

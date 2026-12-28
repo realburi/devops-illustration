@@ -23,14 +23,14 @@
 <header>
   <nav class="wrap" aria-label="Topics">
     <a class="home" href="index.html">DevOps, illustrated</a>
-    <a href="iac.html">Infrastructure as Code</a>
-    <a href="ansible.html">Ansible</a>
-    <a href="containers.html">Containers</a>
-    <a href="cicd.html">CI/CD</a>
-    <a href="kubernetes.html" aria-current="true">Kubernetes</a>
     <a href="dns.html">DNS and HTTPS</a>
     <a href="load-balancer.html">Load balancing</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
     <a href="monitoring.html">Monitoring</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="kubernetes.html" aria-current="true">Kubernetes</a>
     <a href="on-call.html">On call</a>
   </nav>
 </header>
@@ -58,7 +58,7 @@
     <p>Copies only help if they’re on different servers. Otherwise one failure takes them all.</p>
     <p>What a pod asks for is a reservation. If it asks for too little, Kubernetes gives the rest away. A limit does the opposite: it protects the neighbours when a pod takes too much.</p>
     <p>In real life you don’t place pods by hand. You write rules like the ones above, and Kubernetes finds the places. It also looks at processor time, and a database has to bring its disk along, which takes longer.</p></section>
-  <nav class="next" aria-label="Previous and next topic"><a href="kubernetes.html">← Kubernetes</a><a href="dns.html">Next: DNS and HTTPS →</a></nav>
+  <nav class="next" aria-label="Previous and next topic"><a href="kubernetes.html">← Kubernetes</a><a href="on-call.html">Next: On call →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
