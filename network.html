@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a network | DevOps, illustrated</title>
+<meta name="description" content="Place servers, a database and firewalls. Then see who gets in, and what survives a power cut.">
+<meta property="og:title" content="Build a network | DevOps, illustrated">
+<meta property="og:description" content="Place servers, a database and firewalls. Then see who gets in, and what survives a power cut.">
+<link rel="canonical" href="https://devops.bburi.dev/network.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/network.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Topics">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="iac.html" aria-current="true">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="containers.html">Containers</a>
+    <a href="cicd.html">CI/CD</a>
+    <a href="kubernetes.html">Kubernetes</a>
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="monitoring.html">Monitoring</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Build a network</h1>
+  <p class="intro">Put the blocks where you think they belong. Then visitors arrive, attackers try to get in, and sometimes a building loses power. See what holds.</p>
+  <div class="tabs orders" id="orders" role="group" aria-label="Orders"></div>
+  <section class="order"><h2 id="orderName"></h2><p class="soft" id="orderText"></p><ul class="goals" id="goals"></ul></section>
+  <div class="picked"><p id="picked" role="status"></p><div class="actions"><button id="out">Take it out</button><button id="cancel">Cancel</button></div></div>
+  <div class="two stackpage netpage">
+    <div class="side">
+      <section class="panel"><h2>Your blocks</h2><div class="blocks" id="blocks"></div></section>
+      <div class="buildbar"><div class="controls"><button class="main" id="send">Test it</button><button id="empty">Start over</button></div>
+        <p class="result" id="result" role="status"></p>
+        <div class="actions"><button class="main" id="nextOrder" hidden>Next order</button></div></div>
+    </div>
+    <div class="map" id="board"></div>
+  </div>
+  <div class="two" style="margin-top:1.5rem">
+    <section><h2>What happens</h2><div class="checks" id="tests" style="margin-top:.75rem"></div></section>
+    <section class="panel"><h2>Terraform</h2><pre class="code tall" id="code" tabindex="0"></pre></section>
+  </div>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>Two things decide who can reach a server: a road to it, and a firewall that opens the door. The private part has no road from the internet. So if someone makes a mistake in the firewall, the database is still safe.</p>
+    <p>A firewall works best when it names who may come in. “The web servers” is a much smaller group than “everyone”.</p>
+    <p>One server is one thing that can break. Two servers only help if they’re in different buildings and something sends visitors to the one that still works.</p>
+    <p>Cloud companies call the buildings availability zones, and the parts subnets. The prices are examples, and the code is shortened Terraform for AWS.</p></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="iac.html">← Infrastructure as Code</a><a href="ansible.html">Next: Ansible →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script src="blocks.js"></script>
+<script>
+const rooms = ['publicA', 'publicB', 'privateA', 'privateB']
+const walls = ['web', 'db'] // The two firewalls.
+// "in" is where a block may go. Prices are per month.
+const blocks = {
+  web1: { name: 'Web server 1', kind: 'ship', in: rooms, price: 15, about: 'Shows the shop.' },
+  web2: { name: 'Web server 2', kind: 'ship', in: rooms, price: 15, about: 'The same shop, once more.' },
+  db: { name: 'Database', kind: 'make', in: rooms, price: 30, about: 'Has all orders and customers.' },
+  copy: { name: 'Database copy', kind: 'make', in: rooms, price: 30, about: 'Takes over if the database fails.' },
+  balancer: { name: 'Load balancer', kind: 'ship', in: ['door'], price: 20, about: 'Sends visitors to a server that works.' },
+  exit: { name: 'Exit', kind: 'make', in: rooms, price: 35, about: 'Lets private servers download updates. Nobody gets in this way.' },
+  everyone: { name: 'Let everyone in', kind: 'check', in: walls, rule: true, about: 'The whole internet.' },
+  frombalancer: { name: 'Let the load balancer in', kind: 'check', in: walls, rule: true, about: 'And nobody else.' },
+  fromweb: { name: 'Let the web servers in', kind: 'check', in: walls, rule: true, about: 'And nobody else.' },
+}
+const placeNames = {
+  door: 'the front door', web: 'the web firewall', db: 'the database firewall',
+  publicA: 'the public part of building A', publicB: 'the public part of building B',
+  privateA: 'the private part of building A', privateB: 'the private part of building B',
+}
+
+const orders = [
+  { id: 'open', name: 'Open the shop', text: 'A web server shows the shop, and a database remembers the orders. Let visitors in.', blocks: ['web1', 'db', 'everyone', 'fromweb'], goals: ['shop'] },
+  { id: 'thieves', name: 'Keep thieves out', text: 'The database has the address of every customer. Make sure nobody can get to it, even if someone makes a mistake in the firewall later.', blocks: ['web1', 'db', 'everyone', 'fromweb'], goals: ['shop', 'attack', 'dbRule', 'dbPrivate'] },
+  { id: 'door', name: 'One front door', text: 'Attackers now try the web server itself. Visitors should come in through one door, and the server should have no road to the internet. It still needs its updates.', blocks: ['web1', 'db', 'balancer', 'exit', 'everyone', 'frombalancer', 'fromweb'], goals: ['shop', 'attack', 'dbRule', 'dbPrivate', 'webPrivate', 'updates'] },
+  { id: 'power', name: 'Power cut', text: 'Last week building A had no power for an hour, and the shop was gone. Next time, nobody should notice, whichever building it is.', blocks: Object.keys(blocks), goals: ['shop', 'attack', 'dbRule', 'dbPrivate', 'webPrivate', 'updates', 'powerA', 'powerB'] },
+  { id: 'budget', name: 'Tight budget', text: 'It all works, but it’s too expensive. Keep it just as safe from attackers and power cuts, for less money. Private web servers are no longer a must.', blocks: Object.keys(blocks), goals: ['shop', 'attack', 'dbRule', 'dbPrivate', 'direct', 'updates', 'powerA', 'powerB', 'cost'], budget: 120 },
+  { id: 'free', name: 'Free play', text: 'All blocks and no goals. Build your dream network, or leave every door open and see what happens.', blocks: Object.keys(blocks), goals: [] },
+]
+
+const solved = solvedOrders('network-solved')
+let order = orders[0]
+// Block → place. A rule can be on both firewalls, so its key has the firewall in it, such as "everyone@web".
+let placed = new Map()
+let picked = null
+let busy = false
+let last = null // Results of the latest test, until something moves.
+
+const typeOf = (key) => key.split('@')[0]
+const isPublic = (place) => place.startsWith('public')
+const building = (place) => place.at(-1)
+
+/** Every test returns whether it went well, what happened, and the blocks on the way. */
+const tests = {
+  shop: {
+    name: 'A visitor buys something', goal: 'Visitors can use the shop',
+    run: (map, dead) => visit(map, dead),
+  },
+  attack: {
+    name: 'An attacker tries the database', goal: 'Attackers can’t reach the database',
+    run(map) {
+      const open = map.has('everyone@db')
+      const found = ['db', 'copy'].filter((key) => map.has(key))
+      const exposed = found.find((key) => isPublic(map.get(key)))
+      if (!found.length) return { ok: true, text: 'There’s no database to attack', path: [] }
+      if (exposed && open) return { ok: false, text: 'They got in and copied every customer', why: 'The attacker walked right into the database. Who really needs to get in there?', path: ['everyone@db', exposed] }
+      if (exposed) return { ok: true, text: 'The firewall stopped them', path: [exposed] }
+      return { ok: true, text: open ? 'No road to it, luckily. The firewall is wide open' : 'No road to it, and the firewall is closed', path: found }
+    },
+  },
+  direct: {
+    name: 'An attacker goes around the front door', goal: 'Attackers can’t reach a web server directly',
+    run(map) {
+      const found = ['web1', 'web2'].filter((key) => map.has(key))
+      const exposed = found.find((key) => isPublic(map.get(key)))
+      if (exposed && map.has('everyone@web')) return { ok: false, text: `They can knock on ${blocks[exposed].name.toLowerCase()} directly`, why: 'Attackers can skip the front door, because the web firewall lets everyone in.', path: ['everyone@web', exposed] }
+      return { ok: true, text: exposed ? 'The web firewall stopped them' : 'No road to the web servers', path: found }
+    },
+  },
+  updates: {
+    name: 'The web servers download updates', goal: 'Web servers can download updates',
+    run(map) {
+      const found = ['web1', 'web2'].filter((key) => map.has(key))
+      const stuck = found.find((key) => !isPublic(map.get(key)))
+      if (!found.length) return { ok: false, text: 'There’s no web server', why: 'There’s no web server yet.', path: [] }
+      if (!stuck) return { ok: true, text: 'Done, they have their own road', path: found }
+      if (!map.has('exit')) return { ok: false, text: 'They can’t get to the internet', why: 'A server in the private part can’t download updates by itself. It needs a way out.', path: [stuck] }
+      if (!isPublic(map.get('exit'))) return { ok: false, text: 'The exit leads nowhere', why: 'The exit is in the private part, so it has no road to the internet either.', path: [stuck, 'exit'] }
+      return { ok: true, text: 'Done, through the exit', path: [stuck, 'exit'] }
+    },
+  },
+  powerA: { name: 'Building A loses power', goal: 'The shop survives a power cut in building A', dead: 'A', run: (map) => cut(map, 'A') },
+  powerB: { name: 'Building B loses power', goal: 'The shop survives a power cut in building B', dead: 'B', run: (map) => cut(map, 'B') },
+}
+
+// Goals that need no visitor or attacker, only a look at the map.
+const looks = {
+  dbRule: { goal: 'The database firewall doesn’t let everyone in', ok: (map) => !map.has('everyone@db'), why: 'The database firewall lets the whole internet in. Only one group really needs the database. Which one?' },
+  dbPrivate: { goal: 'The database has no road to the internet', ok: (map) => ['db', 'copy'].every((key) => !map.has(key) || !isPublic(map.get(key))), why: 'Only the firewall protects the database now. One mistake there, and it’s open. Where would it have no road at all?' },
+  webPrivate: { goal: 'The web servers have no road to the internet', ok: (map) => ['web1', 'web2'].every((key) => !map.has(key) || !isPublic(map.get(key))), why: 'A web server still stands in the public part. With a front door, it doesn’t have to.' },
+  cost: { goal: () => `At most €${order.budget} a month`, ok: (map) => price(map) <= order.budget, why: (map) => `This costs €${price(map)} a month, and the budget is €${order.budget}. What is expensive, and what makes it necessary?` },
+}
+
+const price = (map) => [...map.keys()].reduce((sum, key) => sum + (blocks[typeOf(key)].price || 0), 0)
+
+/** One visitor opens the shop and orders something. "dead" is a building without power. */
+function visit(map, dead) {
+  const works = (key) => map.has(key) && building(map.get(key)) !== dead
+  const no = (text, why, path) => ({ ok: false, text, why, path })
+  const webs = ['web1', 'web2'].filter((key) => map.has(key))
+  const path = []
+  let web = webs[0] // Without a load balancer, visitors only know the address of one server.
+  if (!web) return no('There’s no shop to visit', 'There’s no web server yet.', path)
+  if (map.has('balancer')) {
+    path.push('balancer')
+    web = webs.find(works)
+    if (!web) return no('The front door has nobody to send them to', 'The load balancer works, but no web server is left.', path)
+    if (!map.has('frombalancer@web') && !map.has('everyone@web')) return no('The web firewall stopped the load balancer', 'The web firewall doesn’t let the load balancer in, so visitors get an error.', path)
+    path.push(map.has('frombalancer@web') ? 'frombalancer@web' : 'everyone@web', web)
+  } else {
+    if (!works(web)) return no('The web server is dark', webs.length > 1 ? 'The other web server works, but visitors only know the address of the first one.' : 'The only web server had no power.', [web])
+    if (!isPublic(map.get(web))) return no('They can’t find a road to the shop', 'The web server is in the private part, and there’s no front door. Visitors can’t get there.', path)
+    if (!map.has('everyone@web')) return no('The web firewall stopped them', 'The web firewall doesn’t let visitors in.', path)
+    path.push('everyone@web', web)
+  }
+  if (!map.has('db')) return no('The shop opens, but can’t save the order', map.has('copy') ? 'A copy needs a database to copy.' : 'There’s no database yet.', path)
+  const db = ['db', 'copy'].find(works)
+  if (!db) return no('The shop opens, but the database is dark', map.has('copy') ? 'The database and its copy were in the same building.' : 'The only database had no power.', path)
+  const rule = ['fromweb@db', 'everyone@db'].find((key) => map.has(key))
+  if (!rule) return no('The shop opens, but can’t reach the database', 'The database firewall doesn’t let the web servers in.', path)
+  return { ok: true, text: db === 'copy' ? 'It works, the copy took over' : 'It works', path: [...path, rule, db] }
+}
+
+function cut(map, dead) {
+  const result = visit(map, dead)
+  return result.ok ? result : { ...result, why: `Without power in building ${dead}, the shop is down. ${result.why}` }
+}
+
+function judge(rules, map) {
+  const runs = Object.keys(tests).filter((id) => rules.goals.includes(id) || !rules.goals.length)
+  const results = new Map(runs.map((id) => [id, tests[id].run(map)]))
+  const goals = rules.goals.map((id) => {
+    if (results.has(id)) return { text: tests[id].goal, ok: results.get(id).ok, why: results.get(id).why }
+    const { goal, ok, why } = looks[id]
+    return { text: typeof goal === 'function' ? goal() : goal, ok: ok(map), why: typeof why === 'function' ? why(map) : why }
+  })
+  // Before there is a working shop, being safe or cheap means nothing.
+  if (goals.length && !goals[0].ok) goals.forEach((goal) => { goal.ok = false })
+  return { results, goals, solved: goals.every((goal) => goal.ok) }
+}
+
+const fits = (key, where) => blocks[typeOf(key)].in.includes(where)
+
+function place(where) {
+  const type = typeOf(picked)
+  const key = blocks[type].rule ? `${type}@${where}` : type
+  placed.delete(picked)
+  placed.set(key, where)
+  changed(key)
+}
+
+function takeOut() {
+  const type = typeOf(picked)
+  placed.delete(picked)
+  changed(type)
+}
+
+function changed(focus) {
+  picked = null
+  last = null
+  $('#result').textContent = ''
+  $('#nextOrder').hidden = true
+  draw()
+  if (focus) $(`[data-block="${focus}"]`)?.focus({ preventScroll: true })
+}
+
+function pick(key) {
+  picked = picked === key ? null : key
+  draw()
+  $(`[data-block="${key}"]`).focus({ preventScroll: true })
+}
+
+function find(under) {
+  const slot = under.closest('[data-place]')?.querySelector('.slot')
+  return slot ? (slot.disabled ? null : slot) : under.closest('#blocks')
+}
+
+function drop(target) {
+  if (target?.matches('.slot')) return place(target.dataset.at)
+  if (target && placed.has(picked)) return takeOut()
+  picked = null
+  draw()
+}
+
+function blockButton(key, onMap) {
+  const block = blocks[typeOf(key)]
+  const button = el('button', `block ${block.kind}`)
+  button.dataset.block = key
+  button.disabled = busy
+  button.setAttribute('aria-pressed', picked === key)
+  button.append(el('strong', '', block.name), el('span', 'minutes', onMap || !block.price ? '' : `€${block.price}`))
+  if (!onMap) button.append(el('span', 'does', block.about))
+  button.addEventListener('click', () => pick(key))
+  draggable(button, { start: () => { picked = key; draw() }, find, drop })
+  return button
+}
+
+/** A place on the map, with its blocks and room for one more. */
+function area(where, title, className = '') {
+  const box = el('div', `area ${className}`)
+  box.dataset.place = where
+  const slot = el('button', 'slot', '+')
+  slot.dataset.at = where
+  slot.disabled = !picked || busy || !fits(picked, where)
+  slot.setAttribute('aria-label', `Put it in ${placeNames[where]}`)
+  slot.addEventListener('click', () => place(where))
+  const here = [...placed].filter(([, at]) => at === where).map(([key]) => blockButton(key, true))
+  box.append(el('div', 'small', title), ...here, slot)
+  return box
+}
+
+function draw() {
+  const done = solved.read()
+  $('#orders').replaceChildren(...orders.map((o) => {
+    const button = el('button', '', (done.includes(o.id) ? '✓ ' : '') + o.name)
+    button.setAttribute('aria-pressed', o === order)
+    button.disabled = busy
+    button.addEventListener('click', () => { open(o); $('#orders [aria-pressed="true"]').focus() })
+    return button
+  }))
+  $('#orderName').textContent = order.name
+  $('#orderText').textContent = order.text
+
+  // Rules can be used twice, so they stay.
+  const left = order.blocks.filter((key) => blocks[key].rule || !placed.has(key))
+  $('#blocks').replaceChildren(...left.map((key) => blockButton(key)))
+
+  const network = el('div', 'network')
+  network.append(
+    el('div', 'part', 'Building A'), el('div', 'part', 'Building B'),
+    area('publicA', 'Public part', 'public'), area('publicB', 'Public part', 'public'),
+    area('privateA', 'Private part'), area('privateB', 'Private part'),
+  )
+  const guards = el('div', 'guards')
+  guards.append(area('web', 'Web firewall', 'wall'), area('db', 'Database firewall', 'wall'))
+  const top = order.blocks.includes('balancer') ? [area('door', 'Front door', 'door')] : []
+  $('#board').replaceChildren(el('div', 'internet', 'The internet: visitors and attackers'), ...top, network, guards)
+  $('#board').classList.toggle('picking', !!picked)
+
+  const type = picked && typeOf(picked)
+  const where = !picked ? '' : blocks[type].rule ? 'Now choose a firewall.' : type === 'balancer' ? 'It goes at the front door.' : 'Now choose a building and a part.'
+  const text = picked ? `${blocks[type].name}: ${blocks[type].about} ${where}` : 'Drag a block to the map, or click it and then click a place.'
+  if ($('#picked').textContent !== text) $('#picked').textContent = text
+  $('#out').hidden = !picked || !placed.has(picked)
+  $('#cancel').hidden = !picked
+  $('#send').disabled = $('#empty').disabled = busy || !placed.size
+  $('#code').textContent = file()
+  drawResults()
+}
+
+function drawResults(shown = Infinity) {
+  const now = last || judge(order, new Map())
+  $('#goals').hidden = !order.goals.length
+  const finished = last && shown === Infinity
+  $('#goals').replaceChildren(...now.goals.map(({ text, ok }) => el('li', finished && ok ? 'done' : '', `${finished && ok ? '✓' : '○'} ${text}`)))
+  const rows = [...now.results].map(([id, result], i) => {
+    const seen = last && i < shown
+    const row = el('div', `node still ${seen ? (result.ok ? 'ok' : 'bad') : ''}`)
+    row.append(el('strong', '', tests[id].name), el('span', 'state', seen ? result.text : 'Not tested yet'))
+    return row
+  })
+  const money = el('div', 'node still')
+  money.append(el('strong', '', 'Price'), el('span', 'state', `€${price(placed)} a month`))
+  $('#tests').replaceChildren(...rows, money)
+}
+
+function file() {
+  if (!placed.size) return '# Your code appears here\n# as you build.'
+  const subnet = (where) => `aws_subnet.${where.slice(0, -1)}_${building(where).toLowerCase()}`
+  const out = ['resource "aws_vpc" "main" {\n  cidr_block = "10.0.0.0/16"\n}']
+  const add = (type, name, lines) => out.push(`resource "${type}" "${name}" {\n${lines.map((line) => `  ${line}`).join('\n')}\n}`)
+  const has = (key) => placed.has(key)
+  const databases = ['db', 'copy'].filter(has)
+  const used = new Set([...placed.values()].filter((where) => rooms.includes(where)))
+  // A load balancer and a database service both want a subnet in each building.
+  if (has('balancer')) ['publicA', 'publicB'].forEach((where) => used.add(where))
+  const dbPart = has('db') && isPublic(placed.get('db')) ? 'public' : 'private'
+  if (has('db')) [`${dbPart}A`, `${dbPart}B`].forEach((where) => used.add(where))
+  rooms.forEach((where, i) => {
+    if (!used.has(where)) return
+    add('aws_subnet', `${where.slice(0, -1)}_${building(where).toLowerCase()}`, ['vpc_id            = aws_vpc.main.id', `cidr_block        = "10.0.${i + 1}.0/24"`, `availability_zone = "eu-west-1${building(where).toLowerCase()}"`])
+  })
+  const from = { everyone: 'cidr_blocks     = ["0.0.0.0/0"]', frombalancer: 'security_groups = [aws_security_group.door.id]', fromweb: 'security_groups = [aws_security_group.web.id]' }
+  const group = (name, port, rules) => add('aws_security_group', name, ['vpc_id = aws_vpc.main.id', ...rules.flatMap((rule) => ['ingress {', `  from_port       = ${port}`, `  to_port         = ${port}`, '  protocol        = "tcp"', `  ${from[rule]}`, '}'])])
+  if (has('balancer')) {
+    group('door', 443, ['everyone'])
+    add('aws_lb', 'door', ['load_balancer_type = "application"', 'security_groups    = [aws_security_group.door.id]', 'subnets            = [aws_subnet.public_a.id, aws_subnet.public_b.id]'])
+  }
+  const rulesOn = (wall) => Object.keys(from).filter((rule) => has(`${rule}@${wall}`))
+  const webs = ['web1', 'web2'].filter(has)
+  if (webs.length || rulesOn('web').length || has('fromweb@db')) group('web', 443, rulesOn('web'))
+  webs.forEach((key) => add('aws_instance', key, ['instance_type          = "t3.micro"', `subnet_id              = ${subnet(placed.get(key))}.id`, 'vpc_security_group_ids = [aws_security_group.web.id]']))
+  if (databases.length || rulesOn('db').length) group('db', 3306, rulesOn('db'))
+  if (has('db')) {
+    const twice = has('copy') && building(placed.get('copy')) !== building(placed.get('db'))
+    add('aws_db_subnet_group', 'db', [`subnet_ids = [aws_subnet.${dbPart}_a.id, aws_subnet.${dbPart}_b.id]`])
+    add('aws_db_instance', 'db', ['engine                 = "mysql"', 'instance_class         = "db.t3.micro"', 'db_subnet_group_name   = aws_db_subnet_group.db.name', 'vpc_security_group_ids = [aws_security_group.db.id]', `multi_az               = ${twice}`, `publicly_accessible    = ${dbPart === 'public'}`])
+  }
+  if (has('exit')) add('aws_nat_gateway', 'exit', [`subnet_id = ${subnet(placed.get('exit'))}.id`])
+  return out.join('\n\n')
+}
+
+async function send() {
+  picked = null
+  busy = true
+  last = null
+  $('#result').className = 'result'
+  $('#result').textContent = 'Testing…'
+  $('#nextOrder').hidden = true
+  draw()
+  const now = judge(order, placed)
+  last = now
+  drawResults(0)
+  const all = [...placed.keys()].map((key) => $(`#board [data-block="${key}"]`))
+  let shown = 0
+  for (const [id, result] of now.results) {
+    $('#result').textContent = `${tests[id].name}…`
+    all.forEach((node) => node.classList.remove('passed', 'stopped', 'dark'))
+    if (tests[id].dead) [...placed].forEach(([key, where], i) => { if (rooms.includes(where) && building(where) === tests[id].dead) all[i].classList.add('dark') })
+    await sleep(250)
+    for (const [i, key] of result.path.entries()) {
+      const node = $(`#board [data-block="${key}"]`)
+      node.classList.add(!result.ok && i === result.path.length - 1 ? 'stopped' : 'passed')
+      await sleep(170)
+    }
+    drawResults(++shown)
+    await sleep(450)
+  }
+  all.forEach((node) => node.classList.remove('passed', 'stopped', 'dark'))
+  busy = false
+  draw() // Keeps the results, because nothing moved.
+  const wrong = now.goals.find((goal) => !goal.ok)
+  const bad = [...now.results.values()].filter((result) => !result.ok).length
+  $('#result').textContent = wrong ? wrong.why
+    : order.goals.length ? `Solved, for €${price(placed)} a month!`
+    : bad ? `${count(bad, 'thing')} went wrong. See below what happened.` : 'Nothing went wrong. That’s a solid network.'
+  const fine = order.goals.length ? now.solved : !bad
+  $('#result').className = `result ${fine ? 'won' : 'lost'}`
+  if (now.solved && order.goals.length) {
+    solved.add(order.id)
+    $('#nextOrder').hidden = false
+    $('#orders [aria-pressed="true"]').textContent = `✓ ${order.name}`
+  }
+  $('#send').focus({ preventScroll: true })
+}
+
+/** Opens an order. Blocks that it also has stay on the map. */
+function open(next) {
+  order = next
+  placed = new Map([...placed].filter(([key]) => order.blocks.includes(typeOf(key))))
+  changed()
+}
+
+$('#out').addEventListener('click', takeOut)
+$('#cancel').addEventListener('click', () => pick(picked))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && picked) pick(picked) })
+$('#send').addEventListener('click', send)
+$('#empty').addEventListener('click', () => { placed.clear(); changed() })
+$('#nextOrder').addEventListener('click', () => {
+  open(orders[orders.indexOf(order) + 1])
+  $('.orders').scrollIntoView({ block: 'start' })
+  $('#orders [aria-pressed="true"]').focus({ preventScroll: true })
+})
+draw()
+</script>
+</body>
+</html>

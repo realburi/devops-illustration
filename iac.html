@@ -55,6 +55,9 @@
     <section class="panel"><h2>What exists</h2><div class="cloud" id="cloud"></div></section>
   </div>
   <pre class="console short" id="console" role="log" aria-label="Terraform output" tabindex="0"></pre>
+  <section class="panel challenge"><h2>Build your own network</h2>
+    <p class="soft">Place servers, a database and firewalls. Then see who gets in, and what survives a power cut.</p>
+    <div class="actions"><a class="button" href="network.html">Start building</a></div></section>
   <section class="lesson"><h2>What to notice</h2>
     <p>Applying twice changes nothing the second time. Things are created in order, because a server needs a network first, and removed in the opposite order.</p>
     <p>If someone changes the firewall by hand, it no longer matches the code. That is called drift, and the next apply puts it back. So make changes in the code, or they won’t last.</p>

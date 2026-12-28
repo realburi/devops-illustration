@@ -229,6 +229,21 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .cutline { margin-block: .25rem 1rem; padding-top: .5rem; border-top: 2px solid var(--line); }
 .block.fresh { outline: 3px solid var(--run); outline-offset: 2px; }
 
+/* Build a network: a map with places for blocks */
+.netpage { grid-template-columns: 18rem minmax(0, 1fr); }
+.map { display: grid; gap: .75rem; min-width: 0; }
+.internet { padding: .6rem 1rem; border-radius: 6px; background: light-dark(#dfe5ee, #232f3f); text-align: center; font-weight: 500; }
+.network, .guards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.network { padding: .75rem; border: 2px solid var(--line); border-radius: 8px; }
+.part { font-weight: 600; text-align: center; }
+.area { display: flex; flex-direction: column; gap: .8rem; min-height: 8.5rem; padding: .7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.area.public { background: light-dark(#eaf0fb, #1c2838); }
+.area.door, .area.wall { min-height: 0; }
+.area .slot { margin-top: auto; min-height: 40px; }
+.area .block { min-height: 2.9rem; }
+.block.dark { filter: grayscale(1) brightness(.55); }
+.code.tall { max-height: 32rem; }
+
 /* On call */
 .shifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem; }
 .shifts .panel { display: flex; flex-direction: column; align-items: flex-start; }

@@ -9,6 +9,7 @@ Small interactive simulations of how software gets from code to running servers.
 | Page | What you can try |
 | --- | --- |
 | [Infrastructure as Code](https://devops.bburi.dev/iac.html) | Pick resources, apply, and see only the difference change. Then undo a change someone made by hand |
+| [Build a network](https://devops.bburi.dev/network.html) | Place servers and firewalls, and see who gets in |
 | [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
 | [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
 | [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |
