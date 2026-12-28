@@ -36,6 +36,8 @@ header a { padding: .75rem 0; color: var(--soft); text-decoration: none; font-si
 header a:hover { color: var(--ink); }
 header a[aria-current]:not(.home) { color: var(--ink); box-shadow: inset 0 -3px var(--blue); }
 header .home { margin-right: auto; color: var(--ink); font-weight: 600; font-size: 1.0625rem; }
+header .topics { min-height: 0; border-top: 1px solid var(--line); }
+header .topics a { padding-block: .55rem; }
 main { padding-block: clamp(2rem, 6vw, 4rem); }
 .intro { max-width: 42rem; margin-top: 1rem; font-size: 1.125rem; color: var(--soft); text-wrap: pretty; }
 .next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
@@ -78,13 +80,19 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .run > .state { color: var(--run); } .ok > .state { color: var(--ok); } .bad > .state { color: var(--bad); }
 @keyframes working { to { box-shadow: 0 0 0 5px color-mix(in srgb, var(--run) 18%, transparent); } }
 
-/* Home: one line from the first server to the alerts */
-.path { margin-top: 3rem; list-style: none; }
+/* Home: one line of topics per group. The numbers go on from group to group. */
+.paths { counter-reset: step; }
+.paths section { margin-top: 3rem; scroll-margin-top: 1.5rem; }
+.paths h2 { font-size: 1.75rem; }
+.path { margin-top: 1.5rem; list-style: none; }
 .path li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem 2.5rem; align-items: start; padding: 0 0 2.5rem 3.75rem; counter-increment: step; }
 .path li::before { content: counter(step); position: absolute; left: 0; top: 0; z-index: 1; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border: 2px solid var(--blue); border-radius: 50%; background: var(--bg); color: var(--blue); font-weight: 600; }
 .path li::after { content: ''; position: absolute; left: calc(1.125rem - 1px); top: 2.25rem; bottom: 0; width: 2px; background: var(--line); }
-.path h2 a { color: var(--ink); text-decoration-color: var(--line); }
-.path h2 a:hover { color: var(--blue); text-decoration-color: currentColor; }
+.paths section:not(:last-child) li:last-child { padding-bottom: 0; }
+.paths section:not(:last-child) li:last-child::after { content: none; }
+.path h3 { font-size: 1.25rem; line-height: 1.8; }
+.path h3 a { color: var(--ink); text-decoration-color: var(--line); }
+.path h3 a:hover { color: var(--blue); text-decoration-color: currentColor; }
 .path p { max-width: 34rem; margin-top: .25rem; color: var(--soft); }
 .try { display: grid; gap: .6rem; justify-items: start; }
 .try .block { width: 100%; margin-top: 7px; text-decoration: none; cursor: pointer; }
@@ -126,6 +134,12 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .gitbar p { min-height: 1.6em; margin-top: .6rem; }
 .console.typed { height: 11rem; }
 @keyframes appear { from { opacity: 0; } }
+
+/* Testing */
+#bug { min-width: 0; }
+.controls label:has(#bug) { max-width: 100%; }
+.pick { display: flex; align-items: center; gap: .5rem; min-height: 44px; margin-block: .3rem; color: var(--ink); }
+.pick select { width: 100%; min-width: 0; padding: 0 .4rem; font-size: .9375rem; }
 
 /* Load balancer */
 .lb { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: stretch; margin-top: 1.25rem; }

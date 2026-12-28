@@ -21,34 +21,47 @@
 </head>
 <body>
 <header>
-  <nav class="wrap" aria-label="Topics">
+  <nav class="wrap" aria-label="Main">
     <a class="home" href="index.html" aria-current="page">DevOps, illustrated</a>
-    <a href="dns.html">DNS and HTTPS</a>
-    <a href="load-balancer.html">Load balancing</a>
-    <a href="containers.html">Containers</a>
-    <a href="git.html">Git</a>
-    <a href="cicd.html">CI/CD</a>
-    <a href="monitoring.html">Monitoring</a>
-    <a href="iac.html" title="Infrastructure as Code">IaC</a>
-    <a href="ansible.html">Ansible</a>
-    <a href="kubernetes.html">Kubernetes</a>
+    <a href="index.html#visit">Reaching a site</a>
+    <a href="index.html#ship">Shipping changes</a>
+    <a href="index.html#run">Running servers</a>
     <a href="on-call.html">On call</a>
   </nav>
 </header>
 <main class="wrap">
   <h1>DevOps, illustrated</h1>
   <p class="intro">See what happens when someone opens a website, and what it takes to keep it running. New to this? Start at the top. Each topic adds one new problem, and the last step is a shift on call.</p>
+  <div class="paths">
+  <section id="visit" aria-labelledby="visitTitle">
+  <h2 id="visitTitle">Reaching a site</h2>
+  <p class="soft">What happens between typing a name and seeing a page.</p>
   <ol class="path">
-    <li><div><h2><a href="dns.html">DNS and HTTPS</a></h2><p>Turn a name into a server, and prove it’s the right one.</p></div><div class="try"><a class="dare" href="dns.html#challenge">Challenge: moving day</a></div></li>
-    <li><div><h2><a href="load-balancer.html">Load balancing</a></h2><p>Spread visitors over several servers, and skip the ones that are down.</p></div><div class="try"><a class="dare" href="load-balancer.html#challenge">Challenge: the slow server</a></div></li>
-    <li><div><h2><a href="containers.html">Containers</a></h2><p>Pack an app with everything it needs, so it runs the same everywhere.</p></div><div class="try"><a class="block ship" href="image.html"><strong>Build an image</strong><span class="minutes" data-solved="image-solved"></span><span class="does">Stack it well, and small edits build fast.</span></a></div></li>
-    <li><div><h2><a href="git.html">Git</a></h2><p>Work on the same files with other people, and put the changes together.</p></div><div class="try"><a class="dare" href="git.html#challenge">Challenge: a busy Friday</a></div></li>
-    <li><div><h2><a href="cicd.html">CI/CD</a></h2><p>Build, test and ship each change automatically, and stop the broken ones.</p></div><div class="try"><a class="block check" href="pipeline.html"><strong>Build a pipeline</strong><span class="minutes" data-solved="pipeline-solved"></span><span class="does">Which bad changes get through?</span></a></div></li>
-    <li><div><h2><a href="monitoring.html">Monitoring</a></h2><p>Watch the numbers that matter, and get told when something breaks.</p></div></li>
-    <li><div><h2><a href="iac.html">Infrastructure as Code</a></h2><p>Describe the servers you want in a file, and let a tool create them.</p></div><div class="try"><a class="block make" href="network.html"><strong>Build a network</strong><span class="minutes" data-solved="network-solved"></span><span class="does">Who gets in, and what survives a power cut?</span></a></div></li>
-    <li><div><h2><a href="ansible.html">Ansible</a></h2><p>Install and configure software on every server the same way.</p></div></li>
-    <li><div><h2><a href="kubernetes.html">Kubernetes</a></h2><p>Keep the right number of containers running, even when some of them fail.</p></div><div class="try"><a class="block make" href="cluster.html"><strong>Fill a cluster</strong><span class="minutes" data-solved="cluster-solved"></span><span class="does">Fit the pods in, then lose a server.</span></a><a class="dare" href="kubernetes.html#challenge">Challenge: maintenance night</a></div></li>
+    <li><div><h3><a href="dns.html">DNS and HTTPS</a></h3><p>Turn a name into a server, and prove it’s the right one.</p></div><div class="try"><a class="dare" href="dns.html#challenge">Challenge: moving day</a></div></li>
+    <li><div><h3><a href="load-balancer.html">Load balancing</a></h3><p>Spread visitors over several servers, and skip the ones that are down.</p></div><div class="try"><a class="dare" href="load-balancer.html#challenge">Challenge: the slow server</a></div></li>
   </ol>
+  </section>
+  <section id="ship" aria-labelledby="shipTitle">
+  <h2 id="shipTitle">Shipping changes</h2>
+  <p class="soft">How an edit on your computer becomes something visitors can use.</p>
+  <ol class="path">
+    <li><div><h3><a href="containers.html">Containers</a></h3><p>Pack an app with everything it needs, so it runs the same everywhere.</p></div><div class="try"><a class="block ship" href="image.html"><strong>Build an image</strong><span class="minutes" data-solved="image-solved"></span><span class="does">Stack it well, and small edits build fast.</span></a></div></li>
+    <li><div><h3><a href="git.html">Git</a></h3><p>Work on the same files with other people, and put the changes together.</p></div><div class="try"><a class="dare" href="git.html#challenge">Challenge: a busy Friday</a></div></li>
+    <li><div><h3><a href="testing.html">Testing</a></h3><p>Break a small shop, and see which kinds of tests notice it.</p></div><div class="try"><a class="dare" href="testing.html#challenge">Challenge: ten minutes</a></div></li>
+    <li><div><h3><a href="cicd.html">CI/CD</a></h3><p>Build, test and ship each change automatically, and stop the broken ones.</p></div><div class="try"><a class="block check" href="pipeline.html"><strong>Build a pipeline</strong><span class="minutes" data-solved="pipeline-solved"></span><span class="does">Which bad changes get through?</span></a></div></li>
+  </ol>
+  </section>
+  <section id="run" aria-labelledby="runTitle">
+  <h2 id="runTitle">Running servers</h2>
+  <p class="soft">How to notice problems, and keep many servers the way you want them.</p>
+  <ol class="path">
+    <li><div><h3><a href="monitoring.html">Monitoring</a></h3><p>Watch the numbers that matter, and get told when something breaks.</p></div></li>
+    <li><div><h3><a href="iac.html">Infrastructure as Code</a></h3><p>Describe the servers you want in a file, and let a tool create them.</p></div><div class="try"><a class="block make" href="network.html"><strong>Build a network</strong><span class="minutes" data-solved="network-solved"></span><span class="does">Who gets in, and what survives a power cut?</span></a></div></li>
+    <li><div><h3><a href="ansible.html">Ansible</a></h3><p>Install and configure software on every server the same way.</p></div></li>
+    <li><div><h3><a href="kubernetes.html">Kubernetes</a></h3><p>Keep the right number of containers running, even when some of them fail.</p></div><div class="try"><a class="block make" href="cluster.html"><strong>Fill a cluster</strong><span class="minutes" data-solved="cluster-solved"></span><span class="does">Fit the pods in, then lose a server.</span></a><a class="dare" href="kubernetes.html#challenge">Challenge: maintenance night</a></div></li>
+  </ol>
+  </section>
+  </div>
   <section class="finish">
     <div><h2>Now you’re on call</h2>
       <p>Something broke, and visitors are noticing. Read the logs, find the cause and fix it. Sixteen incidents in five shifts, and everything above will help you.</p></div>
