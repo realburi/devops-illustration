@@ -235,7 +235,7 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 /* Testing: a belt with four kinds of tests, and the shop at the end. Uses .scene from Caching. */
 .critters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .6rem; margin-top: 2rem; }
 .critter { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: .3rem; padding: .6rem .4rem; font-size: .875rem; line-height: 1.3; }
-.critter .pic svg { display: block; width: 3rem; } .critter .state { min-height: 1.3em; font-size: .75rem; font-weight: 600; }
+.critter[hidden] { display: none; } .critter .pic svg { display: block; width: 3rem; } .critter .state { min-height: 1.3em; font-size: .75rem; font-weight: 600; }
 .critter[aria-pressed='true'] { border: 2px solid var(--blue); color: var(--ink); }
 .critter .state { color: var(--soft); } .critter.ok .state, .gate.ok .state { color: var(--ok); } .critter.bad .state, .gate.bad .state { color: var(--bad); } .gate.run .state { color: var(--run); }
 .scene.line { display: block; margin-top: 0; padding: 1rem 0 1.5rem; }

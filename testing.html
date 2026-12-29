@@ -40,8 +40,7 @@
   <p class="intro">Every change to the shop rides past your tests. Click a mistake to put it on the belt, and see who stops it.</p>
   <section id="simulation" aria-label="Simulation">
     <div class="critters" id="critters"></div>
-    <div class="scenebar"><p id="status" role="status"></p>
-      <div class="actions"><button class="main" id="all">Try the first four</button></div></div>
+    <div class="scenebar"><p id="status" role="status"></p></div>
     <div class="scene line" id="scene">
       <ol class="gates" id="gates"></ol>
       <div class="cargo" id="cargo"><span id="rider"></span><div class="pieces" id="layers"></div></div>
@@ -111,6 +110,7 @@ let busy = false
 let turn = 0 // Goes up when a run must stop early.
 let flakyRuns = 0
 let rider = 'discount' // The mistake on the belt.
+let playing = false // The challenge shows only the mistakes that a test can find.
 let spot // Where the change is now.
 
 const say = (text) => { $('#status').textContent = text }
@@ -173,7 +173,7 @@ for (const key of Object.keys(critters)) {
   card.append(picture, el('span', '', bugs[key].name), el('span', 'state'))
   card.addEventListener('click', () => start(async () => {
     say('Off it goes.')
-    const result = await test(key, 1000)
+    const result = await test(key)
     if (result) say(explain(key, result))
   }))
   bugs[key].card = card
@@ -216,11 +216,11 @@ function draw() {
       button.disabled = busy
     }
   }
-  $('#all').disabled = busy
   $('#time').textContent = chosen().length ? `A good change waits ${minutes(total())} for your tests.` : 'No tests, so nobody waits. And nobody checks.'
   for (const [key, { card }] of Object.entries(bugs)) {
     const result = found[key]
     card.disabled = busy
+    card.hidden = playing && !mistakes.includes(key)
     card.setAttribute('aria-pressed', key === rider)
     card.classList.toggle('ok', Boolean(result?.by))
     card.classList.toggle('bad', Boolean(result && !result.by))
@@ -237,7 +237,8 @@ function fresh() {
 }
 
 /** Sends one mistake past the chosen tests. Returns null when the run was stopped early. */
-async function test(key, pause) {
+async function test(key) {
+  const pause = 1000
   const mine = turn
   const bug = bugs[key]
   const flaky = key === 'flaky' && plan.browser && flakyRuns++ % 2 === 0
@@ -308,17 +309,6 @@ async function start(work) {
   draw()
 }
 
-$('#all').addEventListener('click', () => start(async () => {
-  found = {}
-  for (const key of mistakes) {
-    say(`Trying: ${bugs[key].name}.`)
-    if (!await test(key, 450)) return
-    draw()
-    await sleep(350)
-  }
-  const missed = mistakes.filter((key) => !found[key].by).length
-  say(missed ? `${missed} of ${mistakes.length} mistakes reached your visitors.` : `Your tests stopped every mistake. A good change waits ${minutes(total())}.`)
-}))
 window.addEventListener('resize', () => moveTo(spot))
 
 /** Stops a run that is still going. */
@@ -329,16 +319,19 @@ function halt() {
 
 challenge({
   title: 'ten minutes',
-  text: 'This team tests everything in the browser, and every change waits 18 minutes. Stop the first four mistakes, but wait at most 10 minutes.',
-  first: 'Change the tests, then press “Try the first four”.',
+  text: 'This team tests everything in the browser, and every change waits 18 minutes. Stop all four mistakes, but wait at most 10 minutes.',
+  first: 'Choose your tests, then click every mistake to see if they stop it.',
   hints: ['Which mistakes really need a browser? A smaller test can find the others.', 'One simple order in the browser is enough for the button. Now find a quick test for the discount, and one for the long names.'],
   begin() {
     halt()
+    playing = true
+    rider = 'discount'
     plan = { unit: '', integration: '', browser: 'every', load: 'on' }
     fresh()
   },
   finish() {
     halt()
+    playing = false
     draw()
   },
   check() {
