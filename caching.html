@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caching and CDNs | DevOps, illustrated</title>
+<meta name="description" content="Keep copies of a shop close to its visitors, change the price, and see who still gets the old one.">
+<meta property="og:title" content="Caching and CDNs | DevOps, illustrated">
+<meta property="og:description" content="Keep copies of a shop close to its visitors, change the price, and see who still gets the old one.">
+<link rel="canonical" href="https://devops.bburi.dev/caching.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/caching.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="index.html#visit" aria-current="true">Reaching a site</a>
+    <a href="index.html#ship">Shipping changes</a>
+    <a href="index.html#run">Running servers</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+  <nav class="wrap topics" aria-label="Reaching a site">
+    <a href="dns.html">DNS and HTTPS</a>
+    <a href="load-balancer.html">Load balancing</a>
+    <a href="caching.html" aria-current="page">Caching and CDNs</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Caching and CDNs</h1>
+  <p class="intro">The fastest answer is one that’s already nearby. A CDN has servers all over the world that keep copies of your pages, so visitors don’t have to wait for a server far away. Choose what to keep, then change something and see who still gets the old one.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="controls">
+      <button class="main" id="price">Change the price</button>
+      <button id="photo">Change the photo</button>
+      <button id="purge">Empty the CDN</button>
+      <button id="pause">Pause</button>
+    </div>
+    <p id="status" class="dbstatus" role="status"></p>
+    <dl class="facts" id="facts"></dl>
+    <div class="node still origin" id="origin"></div>
+    <div class="envs regions" id="regions"></div>
+    <div class="two" style="margin-top:1.25rem">
+      <section class="panel"><h2>What to keep</h2>
+        <label class="field">Product page, with the price <select id="page"></select></label>
+        <label class="field">Photo <select id="picture"></select></label>
+        <label class="field">Cart, different for everyone <select id="cart"></select></label>
+        <label class="pick"><input type="checkbox" id="cdn" checked> Use the CDN</label>
+        <label class="pick"><input type="checkbox" id="rename"> Give a changed photo a new name</label></section>
+      <section class="panel"><h2>What the shop server sends along</h2><pre class="code" id="headers" tabindex="0"></pre>
+        <p class="small soft" style="margin-top:1rem"><code>max-age</code> is how many seconds anyone may keep it. <code>s-maxage</code> is only for shared caches, such as a CDN. <code>private</code> means only the visitor’s own browser, and <code>no-store</code> means nobody.</p></section>
+    </div>
+  </section>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>Distance costs time, even with a fast server. A visitor in Sydney waits much longer for Amsterdam than for a server in their own city. Everything the CDN answers is also work your own server doesn’t have to do.</p>
+    <p>You can empty the CDN, but you can’t empty other people’s browsers. So let browsers keep only things that never change under the same name.</p>
+    <p>That’s why photos and scripts often get a new name with every change. The page points to the new name, nobody has an old copy of it, and the old one can be kept as long as you like.</p>
+    <p>Never let a CDN keep a page that’s different for each visitor. It gives the first visitor’s copy to everyone after them, and that’s how strangers end up seeing each other’s orders.</p>
+    <p>A cache can also hide a problem. If it’s emptied or switched off, your server suddenly gets all the visitors at once. The times here are made up, but the differences are realistic.</p></section>
+  <section style="margin-top:2.5rem"><h2>Words you’ll hear</h2>
+    <dl class="terms">
+      <div><dt>CDN</dt><dd>Content delivery network: servers in many places that keep copies close to visitors.</dd></div>
+      <div><dt>Edge</dt><dd>The CDN server nearest to a visitor.</dd></div>
+      <div><dt>Origin</dt><dd>Your own server, where the CDN gets what it doesn’t have yet.</dd></div>
+      <div><dt>Hit and miss</dt><dd>A hit comes from the cache. A miss has to go to the origin.</dd></div>
+      <div><dt>TTL</dt><dd>Time to live: how long a copy may be used.</dd></div>
+      <div><dt>Purge</dt><dd>Throwing away copies before their time is up.</dd></div>
+      <div><dt>Cache busting</dt><dd>Giving a changed file a new name, so nobody can have an old copy.</dd></div>
+      <div><dt>ETag</dt><dd>A label for one version of a file. A browser can ask “is this still the newest?” without loading it again.</dd></div>
+    </dl></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="load-balancer.html">← Load balancing</a><a href="git.html">Next: Git →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+const STEP = 500 // One visit every half second.
+const PRICES = [80, 60, 75, 50]
+const COLORS = ['brown', 'blue', 'green', 'red']
+// How long a copy may stay at the CDN and in the browser, in seconds.
+const rules = {
+  none: { name: 'Nobody keeps it', edge: 0, browser: 0, header: 'no-store' },
+  short: { name: 'CDN, 10 seconds', edge: 10, browser: 0, header: 'public, max-age=0, s-maxage=10' },
+  long: { name: 'CDN, 60 seconds', edge: 60, browser: 0, header: 'public, max-age=0, s-maxage=60' },
+  both: { name: 'CDN and browsers, 60 seconds', edge: 60, browser: 60, header: 'public, max-age=60' },
+  own: { name: 'Only the visitor’s browser, 60 seconds', edge: 0, browser: 60, header: 'private, max-age=60' },
+}
+// "far" is the time to the shop server and back, in milliseconds.
+const regions = [{ name: 'Amsterdam', far: 30 }, { name: 'New York', far: 110 }, { name: 'Sydney', far: 290 }]
+const visitors = Array.from({ length: 6 }, (_, i) => ({ name: `Visitor ${i + 1}`, region: regions[i % 3] }))
+// The shop server's own time, and how often a file has to cross the distance. A photo is big, so it takes more trips.
+const things = { page: { work: 150, trips: 1 }, picture: { work: 50, trips: 3 }, cart: { work: 60, trips: 1 } }
+
+let now = 0 // Milliseconds. Stands still during a pause.
+let turn = 0
+let shop, files, recent, changed
+let leak = '' // Who saw somebody else's cart last.
+let timer = null
+// shop: the newest { price, photo }, where photo is a file name. files: the color in each photo file.
+// recent: the latest visits, { ms, origin }, where origin counts what the shop server had to send. changed: when the price last changed.
+
+const say = (text) => { $('#status').textContent = text }
+const rule = (thing) => rules[$('#' + thing).value]
+const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`
+const left = (copy) => `${Math.ceil((copy.until - now) / 1000)} s`
+const good = (copy) => copy && copy.until > now
+const average = () => recent.reduce((sum, v) => sum + v.ms, 0) / recent.length
+
+/** Gets one thing for a visitor from the nearest place that has it, and leaves copies on the way back. */
+function get(visitor, thing, key, make) {
+  const { region, browser } = visitor
+  if (good(browser.get(key))) return { value: browser.get(key).value, ms: 5, from: 'browser' }
+  const cdn = $('#cdn').checked
+  const near = cdn && region.edge.get(key)
+  if (good(near)) {
+    // The browser may use it only as long as the CDN's copy lasts.
+    if (near.browser) browser.set(key, near)
+    return { value: near.value, ms: 20, from: 'edge' }
+  }
+  const { edge, browser: own } = rule(thing)
+  const value = make()
+  if (cdn && edge) region.edge.set(key, { value, until: now + edge * 1000, browser: own > 0 })
+  if (own) browser.set(key, { value, until: now + own * 1000 })
+  const { work, trips } = things[thing]
+  return { value, ms: work + region.far * trips + (cdn ? 20 : 0), from: 'origin' }
+}
+
+function visit(visitor) {
+  const page = get(visitor, 'page', '/shoes', () => ({ ...shop }))
+  const picture = get(visitor, 'picture', page.value.photo, () => files[page.value.photo])
+  const cart = get(visitor, 'cart', '/cart', () => visitor.name)
+  const parts = [page, picture, cart]
+  // The browser needs the page first. Then it loads the rest at the same time.
+  const ms = page.ms + Math.max(picture.ms, cart.ms)
+  visitor.saw = { price: page.value.price, color: picture.value, cart: cart.value, ms }
+  recent.push({ ms, origin: parts.filter((p) => p.from === 'origin').length })
+  if (recent.length > 24) recent.shift()
+  if (cart.value !== visitor.name && !leak) {
+    leak = `${visitor.name} saw the cart of ${cart.value.toLowerCase()}`
+    say(`${leak}. The CDN kept one cart and gives it to everyone in ${visitor.region.name}.`)
+  }
+}
+
+const oldPrice = (v) => v.saw && v.saw.price !== shop.price
+const oldPhoto = (v) => v.saw && v.saw.color !== files[shop.photo]
+const wrongCart = (v) => v.saw && v.saw.cart !== v.name
+
+function tick() {
+  now += STEP
+  visit(visitors[turn++ % visitors.length])
+}
+
+function box(title, state, lines) {
+  const node = el('div', `node still ${state}`)
+  node.append(el('strong', '', title), ...lines.map((text) => el('div', 'state', text)))
+  return node
+}
+
+function draw() {
+  const asked = recent.length * 3
+  const origin = recent.reduce((sum, v) => sum + v.origin, 0)
+  const behind = visitors.filter((v) => oldPrice(v) || oldPhoto(v)).length
+  const strangers = visitors.filter(wrongCart).length
+  const facts = [
+    ['Average load time', recent.length ? seconds(average()) : '…'],
+    ['Reaches the shop server', asked ? `${Math.round((origin / asked) * 100)}%` : '…'],
+    ['See something old', `${behind} of ${visitors.length}`, behind],
+    ['See someone else’s cart', `${strangers} of ${visitors.length}`, strangers],
+  ]
+  $('#facts').replaceChildren(...facts.map(([name, value, alarm]) => {
+    const pair = el('div', alarm ? 'alarm' : '')
+    pair.append(el('dt', '', name), el('dd', '', value))
+    return pair
+  }))
+  $('#origin').replaceChildren(el('strong', '', 'Shop server in Amsterdam'), el('div', 'state', `The shoes cost €${shop.price}, and the photo shows ${files[shop.photo]} shoes (${shop.photo})`))
+
+  $('#regions').replaceChildren(...regions.map((region) => {
+    const column = el('div', 'region')
+    const page = region.edge.get('/shoes')
+    const cart = region.edge.get('/cart')
+    const photo = [...region.edge].filter(([key, copy]) => key.endsWith('.jpg') && good(copy)).at(-1)?.[1]
+    const lines = [
+      `Page: ${good(page) ? `€${page.value.price}, ${left(page)} left` : 'nothing'}`,
+      `Photo: ${photo ? `${photo.value}, ${left(photo)} left` : 'nothing'}`,
+      `Cart: ${good(cart) ? `of ${cart.value.toLowerCase()}, ${left(cart)} left` : 'nothing'}`,
+    ]
+    const on = $('#cdn').checked
+    const people = el('div', 'people')
+    people.append(...visitors.filter((v) => v.region === region).map((v) => {
+      if (!v.saw) return box(v.name, '', ['On the way', '', ''])
+      const bad = oldPrice(v) || oldPhoto(v) || wrongCart(v)
+      return box(v.name, bad ? 'bad' : 'ok', [
+        `€${v.saw.price}${oldPrice(v) ? ', old price' : ''}`,
+        `${v.saw.color[0].toUpperCase()}${v.saw.color.slice(1)} shoes${oldPhoto(v) ? ', old' : ''}`,
+        wrongCart(v) ? `Cart of ${v.saw.cart.toLowerCase()}!` : `Took ${seconds(v.saw.ms)}`,
+      ])
+    }))
+    column.append(box(`CDN in ${region.name}`, on && (good(page) || photo || good(cart)) ? 'cdn' : '', on ? lines : ['Not used', '', '']), people)
+    return column
+  }))
+
+  const paths = { page: '/shoes', picture: `/${shop.photo}`, cart: '/cart' }
+  $('#headers').textContent = Object.entries(paths).map(([thing, path]) => `GET ${path}\nCache-Control: ${rule(thing).header}`).join('\n\n')
+}
+
+function run(on) {
+  clearInterval(timer)
+  timer = on ? setInterval(() => { tick(); draw() }, STEP) : null
+  $('#pause').textContent = on ? 'Pause' : 'Continue'
+}
+
+function changePrice() {
+  shop.price = PRICES[(PRICES.indexOf(shop.price) + 1) % PRICES.length]
+  changed = now
+  const { edge, browser } = rule('page')
+  say(`The shoes cost €${shop.price} now. ${browser ? 'Browsers may have kept the old page, and you can’t empty those.' : edge && $('#cdn').checked ? 'The CDN may still have the old page.' : 'New visits ask the shop server, so they get the new price.'}`)
+}
+
+function changePhoto() {
+  const color = COLORS[(COLORS.indexOf(files[shop.photo]) + 1) % COLORS.length]
+  if ($('#rename').checked) shop.photo = `shoes-${Object.keys(files).length + 1}.jpg`
+  files[shop.photo] = color // The old file stays on the server, because old pages still ask for it.
+  say($('#rename').checked ? `The new photo is called ${shop.photo}. Everyone who gets the new page also gets the new photo.` : `The photo shows ${color} shoes now, but it has the same name. Kept copies of ${shop.photo} are old.`)
+}
+
+function reset() {
+  shop = { price: PRICES[0], photo: 'shoes-1.jpg' }
+  files = { 'shoes-1.jpg': COLORS[0] }
+  recent = []
+  changed = null
+  leak = ''
+  for (const region of regions) region.edge = new Map()
+  for (const visitor of visitors) Object.assign(visitor, { browser: new Map(), saw: null })
+  for (const thing of Object.keys(things)) $('#' + thing).value = 'none'
+  $('#cdn').checked = true
+  $('#rename').checked = false
+}
+
+for (const thing of Object.keys(things)) {
+  $('#' + thing).append(...Object.entries(rules).map(([key, { name }]) => new Option(name, key)))
+  $('#' + thing).addEventListener('change', () => {
+    leak = ''
+    const { edge, browser } = rule(thing)
+    say(thing === 'cart' && edge ? 'The CDN will keep the first cart it sees. Watch what the other visitors get.'
+      : !edge && !browser ? 'New copies aren’t kept anymore. Copies that already exist stay until their time is up.'
+        : !edge ? 'Each browser keeps its own copy. That’s fast for people who come back.'
+          : browser ? 'Fast for everyone, but you can’t take copies back from the browsers.'
+            : 'The first visitor in each city waits, and the next ones get the copy.')
+    draw()
+  })
+}
+$('#cdn').addEventListener('change', (event) => {
+  say(event.target.checked ? 'Visitors go to the nearest CDN server first.' : 'Everyone goes straight to Amsterdam now.')
+  draw()
+})
+$('#rename').addEventListener('change', (event) => {
+  say(event.target.checked ? 'From now on, every new photo gets its own name.' : 'From now on, a new photo replaces the old file.')
+})
+$('#price').addEventListener('click', () => { changePrice(); draw() })
+$('#photo').addEventListener('click', () => { changePhoto(); draw() })
+$('#purge').addEventListener('click', () => {
+  for (const region of regions) region.edge.clear()
+  leak = ''
+  say('The CDN is empty. The next visitor in each city gets everything fresh, and waits a little longer. Browsers still have their own copies.')
+  draw()
+})
+$('#pause').addEventListener('click', () => run(!timer))
+
+const LIMIT = 15
+challenge({
+  title: 'sale in Sydney',
+  text: `Visitors far away complain that the shop is slow. Bring the average load time below 0.30 seconds. Then start the sale by changing the price. Everyone must see the new price within ${LIMIT} seconds, and nobody may see someone else’s cart.`,
+  first: 'Make the shop fast first. After that, you can change the price.',
+  hints: ['The page and the photo are the same for everyone, so the CDN can keep them. The cart isn’t.', 'After you change the price, old pages are still in the CDN. You can wait if they expire soon, or empty the CDN.'],
+  begin() {
+    reset()
+    $('#cdn').disabled = true
+    $('#price').disabled = true
+    say('Everything comes from Amsterdam now. That takes longest for Sydney.')
+    run(true)
+    draw()
+  },
+  finish() {
+    $('#cdn').disabled = $('#price').disabled = false
+  },
+  check() {
+    const measured = recent.length >= 24
+    const fast = measured && average() < 300
+    if (fast) $('#price').disabled = false
+    const updated = visitors.filter((v) => !oldPrice(v)).length
+    const late = changed !== null && now - changed > LIMIT * 1000 && visitors.find(oldPrice)
+    const everyone = changed !== null && updated === visitors.length && now - changed >= visitors.length * STEP
+    return {
+      goals: [
+        [measured ? `Average load time: ${seconds(average())}, must be below 0.30 s` : 'Average load time: measuring…', fast],
+        [changed === null ? 'Start the sale' : `See the new price: ${updated} of ${visitors.length}`, everyone],
+        ['Nobody sees someone else’s cart', !leak],
+      ],
+      lost: leak ? `${leak}. A page that’s different for everyone doesn’t belong in a CDN.`
+        : late && `${late.name} still saw the old price after ${LIMIT} seconds. ${good(late.browser.get('/shoes')) ? 'It was kept in their own browser, and you can’t empty that.' : 'The CDN still had the old page.'}`,
+      won: fast && everyone && 'The shop is fast everywhere, and the sale started on time. The CDN keeps only what’s the same for everyone, so each visitor still has their own cart.',
+    }
+  },
+})
+reset()
+say('Nobody keeps anything yet, so everything comes from the shop server in Amsterdam. Choose what to keep below.')
+draw()
+run(true)
+</script>
+</body>
+</html>

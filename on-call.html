@@ -324,7 +324,7 @@ const incidents = [
     hints: ['The web servers aren’t busy, they’re waiting. For what?', 'The database answers every page view itself. Something used to do most of that work.'],
     cause: 'The page cache was switched off for a test and never switched on again. The database had to answer every page view, and couldn’t keep up.',
     clue: 'The web servers had time left, but the database was completely busy, with only a few more visitors than usual.',
-    prevent: 'Test on a copy of the shop, and send an alert when the cache stops answering.', more: ['monitoring.html', 'Monitoring'],
+    prevent: 'Test on a copy of the shop, and send an alert when the cache stops answering.', more: ['caching.html', 'Caching and CDNs'],
   },
   {
     // Two causes at once. Each part has its own fix, in any order.
