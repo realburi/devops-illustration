@@ -16,6 +16,34 @@ function log(target, text, className = '') {
   target.scrollTop = target.scrollHeight
 }
 
+/** Changes a drawing only when it's different, so nothing flickers. */
+function put(node, html) {
+  if (node.dataset.now === html) return
+  node.dataset.now = html
+  node.innerHTML = html
+}
+
+const mouths = { happy: '<path d="M14 26q8 8 16 0"/>', wait: '<path d="M17 28h10"/>', slow: '<path d="M15 30q7-7 14 0"/>', shock: '<circle cx="22" cy="29" r="4" fill="#182230"/>' }
+
+/** Draws a visitor. The mood is one of the mouths above. */
+const face = (color, mood) => `<svg class="face" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="${color}"/><g fill="none" stroke="#182230" stroke-width="2.6" stroke-linecap="round"><path d="M15 17v2M29 17v2"/>${mouths[mood]}</g></svg>`
+
+/** Moves a drawing through #scene. A stop is an element or { x, y } on the screen. */
+function travel(html, stops, { duration, delay = 0 }) {
+  if (document.hidden) return
+  const scene = $('#scene').getBoundingClientRect()
+  const frames = stops.map((stop) => {
+    const r = stop instanceof Element ? stop.getBoundingClientRect() : { left: stop.x, top: stop.y, width: 0, height: 0 }
+    return { transform: `translate(${r.left + r.width / 2 - scene.left}px, ${r.top + r.height / 2 - scene.top}px) translate(-50%, -50%)` }
+  })
+  if (frames.length === 3) frames[1].offset = 0.8 // The last part is always short.
+  const node = el('div', 'flyer')
+  node.innerHTML = html
+  $('#scene').append(node)
+  const done = () => node.remove()
+  node.animate(frames, { delay, duration, fill: 'both' }).finished.then(done, done)
+}
+
 /**
  * A small puzzle that uses the simulation on the page. It fills #challenge.
  * begin() puts the simulation in its starting state, and finish() gives the controls back.

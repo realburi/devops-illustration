@@ -107,8 +107,6 @@ const drawings = {
   picture: (color) => `<svg class="shoe" viewBox="0 0 48 30" aria-hidden="true"><path d="M3 7c5 3 10 2 13-3l13 10c5 3 16 1 16 9H3z" fill="${COLORS[color]}"/><path d="m18 10 4-3m0 7 4-3m0 6 4-3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><rect x="2" y="22" width="44" height="5" rx="2.5" fill="#fff" stroke="#536072"/></svg>`,
   cart: (owner) => `<svg class="basket" viewBox="0 0 30 26" aria-hidden="true"><path d="M8 6h19l-3 10H10z" fill="${owner.color}"/><path d="M2 3h5l3 13h14l3-10H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="21.5" r="2.2" fill="currentColor"/><circle cx="22" cy="21.5" r="2.2" fill="currentColor"/></svg>`,
 }
-const mouths = { happy: '<path d="M14 26q8 8 16 0"/>', wait: '<path d="M17 28h10"/>', slow: '<path d="M15 30q7-7 14 0"/>', shock: '<circle cx="22" cy="29" r="4" fill="#182230"/>' }
-const face = (color, mood) => `<svg class="face" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="${color}"/><g fill="none" stroke="#182230" stroke-width="2.6" stroke-linecap="round"><path d="M15 17v2M29 17v2"/>${mouths[mood]}</g></svg>`
 
 const say = (text) => { $('#status').textContent = text }
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`
@@ -122,13 +120,6 @@ function header(thing) {
   const { edge, browser } = things[thing]
   if (edge) return browser ? `public, max-age=${life()}` : `public, max-age=0, s-maxage=${life()}`
   return browser ? `private, max-age=${life()}` : 'no-store'
-}
-
-/** Changes a drawing only when it's different, so nothing flickers. */
-function put(node, html) {
-  if (node.dataset.now === html) return
-  node.dataset.now = html
-  node.innerHTML = html
 }
 
 /** Gets one thing for a visitor from the nearest place that has it, and leaves copies on the way back. */
@@ -180,20 +171,12 @@ function visit(visitor) {
 
 /** Shows one thing on its way to a visitor. */
 function fly({ thing, value, ms, from }, visitor, delay) {
-  if (from === 'browser' || document.hidden) return
-  const scene = $('#scene').getBoundingClientRect()
-  const place = (x, y) => `translate(${x - scene.left}px, ${y - scene.top}px) translate(-50%, -50%)`
-  const middle = (node) => {
-    const r = node.getBoundingClientRect()
-    return place(r.left + r.width / 2, r.top + r.height / 2)
-  }
-  const road = visitor.region.road.getBoundingClientRect()
-  const stops = [visitor.region.shelf, visitor.node].map(middle)
-  const node = el('div', 'flyer')
-  node.innerHTML = picture(thing, value)
-  $('#scene').append(node)
-  const frames = from === 'origin' ? [{ transform: place(road.left, road.top + road.height / 2) }, { transform: stops[0], offset: 0.8 }, { transform: stops[1] }] : stops.map((transform) => ({ transform }))
-  node.animate(frames, { delay, duration: Math.max(250, ms * SLOW), fill: 'backwards' }).finished.then(() => node.remove(), () => node.remove())
+  if (from === 'browser') return
+  const { road, shelf } = visitor.region
+  const start = road.getBoundingClientRect()
+  const stops = [shelf, visitor.node]
+  if (from === 'origin') stops.unshift({ x: start.left, y: start.top + start.height / 2 })
+  travel(picture(thing, value), stops, { delay, duration: Math.max(250, ms * SLOW) })
 }
 
 const oldPrice = (v) => v.saw && v.saw.price !== shop.price
