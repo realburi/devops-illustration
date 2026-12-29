@@ -10,10 +10,10 @@ Small interactive simulations of how software gets from code to running servers.
 | --- | --- |
 | [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
-| [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
-| [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |
 | [Git](https://devops.bburi.dev/git.html) | Branch, commit and merge while a colleague changes the same file. Ends with a challenge |
 | [Testing](https://devops.bburi.dev/testing.html) | Break a small shop, and see which tests notice. Ends with a challenge |
+| [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
+| [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
 | [Build a pipeline](https://devops.bburi.dev/pipeline.html) | Snap blocks together, and see which bad changes get through |
 | [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem, see which alert fires, and find the cause in the logs |

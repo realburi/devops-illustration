@@ -58,7 +58,7 @@
   <section class="lesson"><h2>What to notice</h2>
     <p>With round robin, requests pile up on the slow server because it gets as many as the fast one. Least connections evens that out. With IP hash, the same letter always goes to the same server. When one goes down, the letters are divided again, so even some visitors of a healthy server move.</p>
     <p>A load balancer finds broken servers with health checks: it asks each one every few seconds whether it’s fine. Until it notices, requests to a dead server are lost. With least connections that gets worse, because a dead server never looks busy.</p></section>
-  <nav class="next" aria-label="Previous and next topic"><a href="dns.html">← DNS and HTTPS</a><a href="containers.html">Next: Containers →</a></nav>
+  <nav class="next" aria-label="Previous and next topic"><a href="dns.html">← DNS and HTTPS</a><a href="git.html">Next: Git →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
