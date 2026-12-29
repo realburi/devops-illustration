@@ -17,6 +17,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
 | [Build a pipeline](https://devops.bburi.dev/pipeline.html) | Snap blocks together, and see which bad changes get through |
 | [Monitoring](https://devops.bburi.dev/monitoring.html) | Cause a problem, see which alert fires, and find the cause in the logs |
+| [Databases and backups](https://devops.bburi.dev/databases.html) | Crash a server or delete every order, and see what a copy, a backup and a log can bring back. Ends with a challenge |
 | [Infrastructure as Code](https://devops.bburi.dev/iac.html) | Pick resources, apply, and see only the difference change. Then undo a change someone made by hand |
 | [Build a network](https://devops.bburi.dev/network.html) | Place servers and firewalls, and see who gets in |
 | [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |

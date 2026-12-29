@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Databases and backups | DevOps, illustrated</title>
+<meta name="description" content="Crash a database, or delete everything by mistake, and see which orders come back.">
+<meta property="og:title" content="Databases and backups | DevOps, illustrated">
+<meta property="og:description" content="Crash a database, or delete everything by mistake, and see which orders come back.">
+<link rel="canonical" href="https://devops.bburi.dev/databases.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DevOps, illustrated">
+<meta property="og:url" content="https://devops.bburi.dev/databases.html">
+<meta property="og:image" content="https://devops.bburi.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pipeline where every step passes, but visitors see errors in production">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="home" href="index.html">DevOps, illustrated</a>
+    <a href="index.html#visit">Reaching a site</a>
+    <a href="index.html#ship">Shipping changes</a>
+    <a href="index.html#run" aria-current="true">Running servers</a>
+    <a href="on-call.html">On call</a>
+  </nav>
+  <nav class="wrap topics" aria-label="Running servers">
+    <a href="monitoring.html">Monitoring</a>
+    <a href="databases.html" aria-current="page">Databases and backups</a>
+    <a href="iac.html">Infrastructure as Code</a>
+    <a href="ansible.html">Ansible</a>
+    <a href="kubernetes.html">Kubernetes</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Databases and backups</h1>
+  <p class="intro">You can replace a broken web server in a minute. A database is different, because it remembers things nobody else knows. Here, a shop takes orders all afternoon. Cause a disaster, repair it, and see which orders come back.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="controls">
+      <button class="main" id="run">Start the clock</button>
+      <button id="crash">Crash the main server</button>
+      <button id="wipe">Delete all orders by mistake</button>
+      <button id="reset">Start over</button>
+    </div>
+    <p id="status" class="dbstatus" role="status"></p>
+    <dl class="facts" id="facts"></dl>
+    <div class="envs stores" id="stores"></div>
+    <p class="small soft" style="margin-top:.6rem">Each square is one order. A filled square is saved there, an empty one isn’t.</p>
+    <div class="two" style="margin-top:1.25rem">
+      <section class="panel"><h2>Prepare</h2>
+        <label class="field">Copy on a second server <select id="copy"><option value="">No copy</option><option value="behind">A little behind</option><option value="same">Every order waits for the copy</option></select></label>
+        <label class="field">Backups, kept somewhere else <select id="every"><option value="0">No backups</option><option value="60">Every hour</option><option value="15">Every 15 minutes</option></select></label>
+        <label class="pick"><input type="checkbox" id="keep"> Also keep a log of every change</label></section>
+      <section class="panel"><h2>Repair</h2>
+        <button id="switch">Switch to the copy</button>
+        <label class="field" style="margin-top:1rem"><span>Go back to <strong id="when"></strong></span> <input type="range" id="point" min="0"></label>
+        <div class="actions"><button id="replace">Replace the whole database</button><button id="merge">Bring back only what’s missing</button></div></section>
+    </div>
+    <section class="panel" style="margin-top:1.25rem"><h2>What you’d type</h2><pre class="console typed" id="typed" tabindex="0" aria-label="Commands"></pre></section>
+  </section>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
+  <section class="lesson"><h2>What to notice</h2>
+    <p>A copy is not a backup. It helps when a server breaks, because it can take over quickly. But it repeats everything the main database does, and that includes mistakes.</p>
+    <p>A backup only knows what happened before it was made. With one every hour, you can lose almost an hour of orders. A log of every change fills that gap, so you can go back to the minute before the mistake.</p>
+    <p>Going back to an earlier time also removes the good orders that came later. You can restore the backup next to the live database instead, and take only what’s missing. In real life that needs care, because some of it may have been deleted on purpose.</p>
+    <p>If every order waits for the copy, a crash loses nothing, but each order takes a little longer. Without waiting, a real copy is often less than a second behind. Here it’s three minutes, so you can see it.</p>
+    <p>You only know that a backup works after you’ve restored it. Practise that on a quiet day, and write down how long it takes.</p></section>
+  <section style="margin-top:2.5rem"><h2>Words you’ll hear</h2>
+    <dl class="terms">
+      <div><dt>Replica</dt><dd>A copy that follows the main database. The main one is called the primary or the source.</dd></div>
+      <div><dt>Failover</dt><dd>Switching to the replica when the main database fails.</dd></div>
+      <div><dt>Replication lag</dt><dd>How far the replica is behind.</dd></div>
+      <div><dt>Point-in-time recovery</dt><dd>Restoring a backup, then replaying the log up to the moment you choose.</dd></div>
+      <div><dt>Binary log</dt><dd>MySQL’s list of every change. PostgreSQL has one too, called the write-ahead log or WAL.</dd></div>
+      <div><dt>RPO</dt><dd>Recovery point objective: how much work you accept to lose, such as the last 15 minutes.</dd></div>
+      <div><dt>RTO</dt><dd>Recovery time objective: how long it may take until everything works again.</dd></div>
+      <div><dt>Transaction</dt><dd>Changes that belong together. The database saves all of them or none.</dd></div>
+    </dl></section>
+  <nav class="next" aria-label="Previous and next topic"><a href="monitoring.html">← Monitoring</a><a href="iac.html">Next: Infrastructure as Code →</a></nav>
+</main>
+<footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
+<script src="site.js"></script>
+<script>
+// Times are minutes since midnight. One minute here takes a bit more than half a second.
+const OPEN = 13 * 60
+const CLOSE = 18 * 60
+const BEHIND = 3 // How many minutes the copy is behind.
+const DAY = '2026-12-29'
+
+let now, orders, main, up, away, copy, points, picked, job
+let timer = null
+let quiet = false // Only the repairs work during the challenge.
+// orders: one entry for every order a customer made. An order's number is its place in this list.
+// main: the numbers in the main database. up: whether it works. away: visitors who couldn't order.
+// copy: null, { left } while it's being made, or { ids, feed }. The feed is what still has to arrive.
+// points: { at, ids, backup } for every moment you can go back to.
+// picked: the time chosen for a restore, or null for the newest. job: { text, left, done }.
+const plan = { copy: 'behind', every: 60, keep: false }
+
+const say = (text) => { $('#status').textContent = text }
+const type = (text, className = '') => log($('#typed'), text, className)
+const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+const file = (t) => `backup-${clock(t).replace(':', '')}.sql`
+const missing = () => orders.map((_, id) => id).filter((id) => !main.includes(id))
+const point = () => points.find((p) => p.at === picked) || points.at(-1)
+
+/** Saves a moment outside the server. The log and a backup can share the same minute. */
+function save(at, backup) {
+  const last = points.at(-1)
+  if (last?.at === at) {
+    last.ids = main
+    last.backup ||= backup
+  } else points.push({ at, ids: main, backup })
+}
+
+function makeBackup() {
+  save(now, true)
+  type(`mysqldump --single-transaction shop > ${file(now)}   # ${clock(now)}`, 'soft')
+}
+
+function follow() {
+  if (!copy || !up) return
+  if (copy.left) {
+    if (--copy.left) return
+    copy = { ids: main, feed: [] }
+  }
+  if (plan.copy === 'same') {
+    copy.feed = []
+    copy.ids = main
+    return
+  }
+  copy.feed.push({ at: now, ids: main })
+  while (copy.feed[0]?.at <= now - BEHIND) copy.ids = copy.feed.shift().ids
+}
+
+/** One minute in the shop. */
+function minute() {
+  // The log arrives a moment later, so a crash can still cost the very last order.
+  if (up && plan.keep) save(now, false)
+  now++
+  if (now % 2 === 0) {
+    if (up) main = [...main, orders.push(now) - 1]
+    else away++
+  }
+  follow()
+  if (up && plan.every && now % plan.every === 0) makeBackup()
+  if (job && --job.left === 0) {
+    const { done } = job
+    job = null
+    done()
+  }
+}
+
+function run(on) {
+  clearInterval(timer)
+  timer = on && now < CLOSE ? setInterval(() => {
+    minute()
+    if (now >= CLOSE) {
+      run(false)
+      say(`It’s ${clock(CLOSE)}, and the shop is closed. ${missing().length ? `${count(missing().length, 'order')} never came back.` : 'Every order is safe.'} Start over to try something else.`)
+    }
+    draw()
+  }, 600) : null
+}
+
+function store(title, state, text, ids, alarm = '') {
+  const node = el('div', `node still ${state}`)
+  const squares = el('div', `squares ${alarm}`)
+  squares.setAttribute('role', 'img')
+  squares.setAttribute('aria-label', `${ids.length} of ${count(orders.length, 'order')}`)
+  const has = new Set(ids)
+  orders.forEach((_, id) => squares.append(el('i', has.has(id) ? 'has' : '')))
+  node.append(el('strong', '', title), el('div', 'state', text), squares)
+  return node
+}
+
+function draw() {
+  const gone = up ? missing().length : 0
+  const facts = [['Time', clock(now)], ['Orders made', orders.length], ['Orders missing', up ? gone : '?'], ['Visitors turned away', away]]
+  $('#facts').replaceChildren(...facts.map(([name, value], i) => {
+    const pair = el('div', (i === 2 && gone) || (i === 3 && away) ? 'alarm' : '')
+    pair.append(el('dt', '', name), el('dd', '', value))
+    return pair
+  }))
+
+  const saved = point()
+  const ready = Boolean(copy?.ids)
+  const working = up ? (gone ? `Open, but ${count(gone, 'order')} missing` : 'Open, and complete') : job ? job.text : 'Down'
+  $('#stores').replaceChildren(
+    store('Main database', up ? (gone ? 'bad' : 'ok') : job ? 'run' : 'bad', working, up ? main : [], 'live'),
+    store('Copy', ready ? (copy.ids.length ? 'ok' : 'bad') : copy ? 'run' : '', ready ? `${count(copy.ids.length, 'order')}${plan.copy === 'same' ? ', always the same' : ', a little behind'}` : copy ? 'Being made' : 'You don’t have one', copy?.ids || []),
+    store('Backup', saved ? (saved.ids.length ? 'ok' : 'bad') : '', saved ? `${count(saved.ids.length, 'order')} at ${clock(saved.at)}` : 'You don’t have one', saved?.ids || []),
+  )
+
+  $('#copy').value = plan.copy
+  $('#every').value = plan.every
+  $('#keep').checked = plan.keep
+  const over = now >= CLOSE
+  for (const id of ['copy', 'every', 'keep']) $('#' + id).disabled = quiet || !up || Boolean(job) || over
+  if (!plan.every) $('#keep').disabled = true
+  $('#crash').disabled = $('#wipe').disabled = quiet || !up || over
+  if (!main.length) $('#wipe').disabled = true
+  $('#reset').disabled = quiet
+  $('#run').disabled = over
+  $('#run').textContent = timer ? 'Pause' : now === OPEN ? 'Start the clock' : over ? 'Closed' : 'Continue'
+  $('#run').className = timer || over ? '' : 'main'
+
+  const slider = $('#point')
+  slider.max = Math.max(0, points.length - 1)
+  slider.value = points.indexOf(saved)
+  slider.disabled = points.length < 2 || Boolean(job)
+  const label = saved ? `${clock(saved.at)}, with ${count(saved.ids.length, 'order')}` : 'nothing, there are no backups'
+  slider.setAttribute('aria-valuetext', label)
+  $('#when').textContent = label
+  $('#switch').disabled = !ready || Boolean(job) || over
+  $('#replace').disabled = !saved || Boolean(job) || over
+  $('#merge').disabled = !saved || !up || Boolean(job) || over
+}
+
+/** Every action also starts the clock, because repairs take time. */
+function act(action) {
+  action()
+  if (!timer) run(true)
+  draw()
+}
+
+function crash() {
+  up = false
+  if (job) job = null // Bringing orders back stops too.
+  if (copy && !copy.ids) {
+    copy = null
+    plan.copy = ''
+  }
+  type('# The disk of the main server broke', 'bad')
+  const ways = [copy && 'switch to the copy', points.length && 'restore a backup'].filter(Boolean)
+  say(ways.length ? `The main server is gone, with everything on it. Nobody can order now. You can ${ways.join(' or ')}.` : 'The main server is gone, and there’s no copy and no backup. Those orders are lost for good. Start over, and prepare first.')
+}
+
+function wipe() {
+  const rows = main.length
+  main = []
+  if (copy?.ids && plan.copy === 'same') copy.ids = main
+  type('DELETE FROM orders;', 'bad')
+  type(`Query OK, ${count(rows, 'row')} affected`, 'soft')
+  say(`Someone forgot the WHERE, and all orders are gone. The shop is still open. ${copy?.ids?.length ? 'The copy still has them, but not for long.' : 'New orders keep coming in.'}`)
+}
+
+function useCopy() {
+  const { ids } = copy
+  up = false
+  copy = null
+  plan.copy = ''
+  type('# On the copy')
+  type('STOP REPLICA; RESET REPLICA ALL;')
+  type('SET GLOBAL super_read_only = OFF; SET GLOBAL read_only = OFF;')
+  say('The copy is taking over.')
+  job = { text: 'Switching to the copy', left: 1, done() {
+    main = ids
+    up = true
+    const gone = missing()
+    const hole = !ids.length || gone.some((id) => id < ids.at(-1))
+    say(!gone.length ? 'The copy took over, and no order is missing. It’s your main database now, so make a new copy.'
+      : hole ? `The copy took over, but ${count(gone.length, 'order')} ${gone.length === 1 ? 'is' : 'are'} missing there too. A copy repeats mistakes.`
+        : `The copy took over quickly, but ${count(gone.length, 'order')} hadn’t reached it yet. It’s your main database now, so make a new copy.`)
+  } }
+}
+
+function typeRestore(saved, database) {
+  const base = points.findLast((p) => p.backup && p.at <= saved.at)
+  type(`mysql ${database} < ${file(base.at)}`)
+  if (base === saved) return
+  const other = database === 'shop' ? '' : ` --rewrite-db='shop->${database}'`
+  type(`mysqlbinlog${other} --start-datetime="${DAY} ${clock(base.at)}:00" \\\n  --stop-datetime="${DAY} ${clock(saved.at + 1)}:00" binlog.000042 | mysql ${database}`)
+}
+
+function replace() {
+  const saved = point()
+  up = false
+  if (copy) copy = { left: 5 }
+  typeRestore(saved, 'shop')
+  say(`Restoring the database from ${clock(saved.at)}. The shop is closed until it’s done.`)
+  job = { text: 'Restoring, the shop is closed', left: 10, done() {
+    main = saved.ids
+    up = true
+    const gone = missing().length
+    say(gone ? `The shop is open again, exactly as it was at ${clock(saved.at)}. ${count(gone, 'order')} ${gone === 1 ? 'isn’t' : 'aren’t'} in there.` : 'The shop is open again, and no order is missing.')
+  } }
+}
+
+function merge() {
+  const saved = point()
+  type('mysql -e "CREATE DATABASE restored"')
+  typeRestore(saved, 'restored')
+  say(`Restoring ${clock(saved.at)} next to the live database. The shop stays open.`)
+  job = { text: 'Bringing orders back', left: 10, done() {
+    const before = main.length
+    main = [...new Set([...main, ...saved.ids])].sort((a, b) => a - b)
+    type('INSERT IGNORE INTO shop.orders SELECT * FROM restored.orders;')
+    const gone = missing().length
+    const back = main.length - before
+    say(`${back ? `${count(back, 'order')} came back, and the new ones are still there.` : 'That backup had nothing you were missing.'} ${gone ? `${count(gone, 'order')} still missing.` : 'Nothing is missing now.'}`)
+  } }
+}
+
+function fresh() {
+  run(false)
+  Object.assign(plan, { copy: 'behind', every: 60, keep: false })
+  now = OPEN
+  orders = Array.from({ length: 12 }, (_, i) => OPEN - 24 + i * 2)
+  main = orders.map((_, id) => id)
+  up = true
+  away = 0
+  copy = { ids: main, feed: [] }
+  points = []
+  picked = null
+  job = null
+  $('#typed').replaceChildren()
+  makeBackup()
+  say('A normal afternoon, with a copy and a backup every hour. Start the clock, or cause a disaster right away.')
+}
+
+$('#run').addEventListener('click', () => { run(!timer); draw() })
+$('#crash').addEventListener('click', () => act(crash))
+$('#wipe').addEventListener('click', () => act(wipe))
+$('#switch').addEventListener('click', () => act(useCopy))
+$('#replace').addEventListener('click', () => act(replace))
+$('#merge').addEventListener('click', () => act(merge))
+$('#reset').addEventListener('click', () => { fresh(); draw() })
+$('#point').addEventListener('input', (event) => {
+  const i = Number(event.target.value)
+  picked = i === points.length - 1 ? null : points[i].at
+  draw()
+})
+$('#copy').addEventListener('change', (event) => {
+  plan.copy = event.target.value
+  if (!plan.copy) {
+    copy = null
+    say('No copy anymore. If the server breaks, only a backup can help.')
+  } else if (!copy) {
+    copy = { left: 5 }
+    say('Making a new copy. That takes a few minutes.')
+  } else {
+    if (copy.ids && plan.copy === 'same') copy = { ids: main, feed: [] }
+    say(plan.copy === 'same' ? 'An order now counts only when the copy has it too.' : 'Orders don’t wait for the copy anymore. It follows a little later.')
+  }
+  draw()
+})
+$('#every').addEventListener('change', (event) => {
+  plan.every = Number(event.target.value)
+  if (!plan.every) plan.keep = false
+  say(plan.every ? `A backup every ${plan.every === 60 ? 'hour' : `${plan.every} minutes`} from now on.` : 'No new backups from now on. The old ones are still there.')
+  draw()
+})
+$('#keep').addEventListener('change', (event) => {
+  plan.keep = event.target.checked
+  if (plan.keep) makeBackup() // The log continues from a backup, so it needs one to start.
+  say(plan.keep ? 'You made a backup, and every change after it is kept too. Now you can go back to any minute.' : 'Only full backups from now on.')
+  draw()
+})
+
+challenge({
+  title: 'five past two',
+  text: 'Someone wanted to delete one test order at 14:05, and deleted all of them. The shop is still open, so new orders keep coming in. Get every order back, and don’t close the shop.',
+  first: 'It’s 14:12. What do you still have?',
+  hints: ['The copy repeated the mistake, and so did the newest backup. But you kept a log, so you can go back to any minute.', 'Move the time to 14:04, just before the mistake. Then bring back only what’s missing, so the new orders stay.'],
+  begin() {
+    fresh()
+    plan.keep = true
+    while (now < 14 * 60 + 5) minute()
+    wipe()
+    while (now < 14 * 60 + 12) minute()
+    quiet = true
+    say('All orders from before 14:05 are gone. Customers are still ordering.')
+    run(true)
+    draw()
+  },
+  finish() {
+    quiet = false
+    draw()
+  },
+  check() {
+    const gone = up ? missing().length : orders.length
+    const goals = [[`Orders in the database: ${orders.length - gone} of ${orders.length}`, !gone], ['The shop stays open', !away && up]]
+    return {
+      goals,
+      lost: away ? 'The shop was closed, and a visitor left. Is there a way to repair it while it’s open?' : now >= CLOSE && 'The day is over, and orders are still missing.',
+      won: !gone && !away && 'Every order is back, the new ones are safe, and no visitor noticed.',
+    }
+  },
+})
+fresh()
+draw()
+</script>
+</body>
+</html>
