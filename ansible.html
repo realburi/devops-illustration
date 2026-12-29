@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ansible | DevOps, illustrated</title>
-<meta name="description" content="Install and configure software on every server the same way.">
+<meta name="description" content="Build a playbook from blocks, and set up every server the same way.">
 <meta property="og:title" content="Ansible | DevOps, illustrated">
-<meta property="og:description" content="Install and configure software on every server the same way.">
+<meta property="og:description" content="Build a playbook from blocks, and set up every server the same way.">
 <link rel="canonical" href="https://devops.bburi.dev/ansible.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DevOps, illustrated">
@@ -38,24 +38,26 @@
 </header>
 <main class="wrap">
 <h1>Ansible</h1>
-  <p class="intro">A playbook describes how servers should be set up. Ansible connects over SSH, checks each task, and changes only what isn’t right yet. Run it twice to see the difference.</p>
-  <div class="controls">
-    <button class="main" id="run">Run the playbook</button>
-    <button id="drift">Edit web2’s config by hand</button>
-    <button id="reset">Start with new servers</button>
-  </div>
-  <div class="two">
-    <section class="panel"><h2>playbook.yml</h2><pre class="code" id="playbook" tabindex="0"></pre></section>
-    <pre class="console" id="console" role="log" aria-label="Ansible output" tabindex="0" style="height:auto;min-height:21rem;max-height:36rem"></pre>
-  </div>
-  <div class="two" style="margin-top:1.25rem">
-    <div class="node" id="web1"><strong>web1.example.com</strong><div class="state"></div></div>
-    <div class="node" id="web2"><strong>web2.example.com</strong><div class="state"></div></div>
-  </div>
+  <p class="intro">A playbook is a list of tasks for your servers. Build one from blocks, run it, then run it again.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="scenebar"><p id="status" role="status"></p>
+      <div class="actions"><button class="main" id="run">Run the playbook</button><button id="empty">Empty it</button></div></div>
+    <section class="panel"><h2>Your blocks</h2><div class="blocks" id="blocks"></div></section>
+    <div class="picked"><p id="picked" role="status"></p><div class="actions"><button id="out">Take it out</button><button id="cancel">Cancel</button></div></div>
+    <div class="scene play" id="scene">
+      <div class="book"><strong>Your playbook</strong><div class="stack" id="board"></div>
+        <span class="small soft">At the end, only after a change</span><div class="stack" id="ending"></div></div>
+      <div class="racks" id="racks"></div>
+    </div>
+    <details><summary>Show the real playbook</summary><pre class="code panel" id="yaml" tabindex="0"></pre></details>
+    <details style="margin-top:0"><summary>Show what Ansible prints</summary><pre class="console" id="console" tabindex="0" aria-label="Ansible output"></pre></details>
+  </section>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
-    <p>The first run says <code>changed</code>, the second says <code>ok</code>. That is called being idempotent: running it again is safe. If someone edits one server by hand, the next run repairs only that server.</p>
-    <p>For most tasks, Ansible copies a small program (a module) to the server, runs it there and reads back the result. The servers need Python and SSH, but no Ansible of their own.</p></section>
-  <section style="margin-top:2.5rem"><h2>Words you’ll meet</h2>
+    <p>A good playbook changes only what isn’t right yet, so running it again is safe.</p>
+    <p>Order matters. You can’t configure nginx before it’s there.</p>
+    <p>A new config does nothing until nginx loads it.</p></section>
+  <details><summary>Words you’ll meet</summary>
   <dl class="terms">
     <div><dt>Playbook</dt><dd>A YAML file with one or more plays. It is what you run.</dd></div>
     <div><dt>Inventory</dt><dd>The list of servers, sorted into groups.</dd><dd><pre tabindex="0">[web]
@@ -75,107 +77,377 @@ db1.example.com</pre></dd></div>
     mode: "0755"</pre></dd></div>
     <div><dt>Template</dt><dd>A file with variables in it. Ansible fills them in for each server, using Jinja2.</dd></div>
     <div><dt>Handler</dt><dd>A task that runs only when another task changed something, like reloading nginx after a new config.</dd></div>
-  </dl>
-  <details><summary>Six more, for later</summary>
-  <dl class="terms">
     <div><dt>Play</dt><dd>Connects a group of servers to a list of tasks.</dd></div>
     <div><dt>Ad-hoc command</dt><dd>A single task run from the command line, without a playbook.</dd><dd><pre tabindex="0">ansible web -m ansible.builtin.ping</pre></dd></div>
     <div><dt>Variable</dt><dd>A named value you can reuse, and set differently per server or group.</dd></div>
     <div><dt>Facts</dt><dd>What Ansible finds out about each server first, such as its IP address and operating system.</dd></div>
     <div><dt>Role</dt><dd>A reusable folder of tasks, templates, files and handlers.</dd></div>
     <div><dt>Vault</dt><dd>Encrypts passwords and keys, so they can be stored next to your playbooks.</dd></div>
-  </dl></details></section>
+    <div><dt>Idempotent</dt><dd>Running it twice gives the same result as running it once.</dd></div>
+  </dl></details>
   <nav class="next" aria-label="Previous and next topic"><a href="iac.html">← Infrastructure as Code</a><a href="kubernetes.html">Next: Kubernetes →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
+<script src="blocks.js"></script>
 <script>
-const playbook = [
-  ['', '- name: Set up web servers\n  hosts: web\n  become: true\n  tasks:'],
-  ['install', '    - name: Install nginx\n      ansible.builtin.package:\n        name: nginx\n        state: present'],
-  ['config', '    - name: Copy the site config\n      ansible.builtin.template:\n        src: site.conf.j2\n        dest: /etc/nginx/conf.d/site.conf\n      notify: Reload nginx'],
-  ['start', '    - name: Start nginx\n      ansible.builtin.service:\n        name: nginx\n        state: started\n        enabled: true'],
-  ['', '  handlers:'],
-  ['reload', '    - name: Reload nginx\n      ansible.builtin.service:\n        name: nginx\n        state: reloaded'],
-]
-const tasks = [['install', 'Install nginx'], ['config', 'Copy the site config'], ['start', 'Start nginx']]
-const hosts = ['web1', 'web2']
-const out = $('#console')
-const buttons = document.querySelectorAll('.controls button')
-let done // What is already right on each server.
-
-for (const [key, text] of playbook) {
-  const block = el('span', '', text + '\n')
-  block.style.display = 'block'
-  if (key) block.id = 'task-' + key
-  $('#playbook').append(block)
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+// "missing" is the error Ansible gives when nginx isn't installed yet.
+const blocks = {
+  install: { name: 'Install nginx', kind: 'make', about: 'The program that shows websites.', module: 'package', lines: ['name: nginx', 'state: present'] },
+  site: { name: 'Copy the website', kind: 'ship', about: 'Your pages and photos.', module: 'copy', lines: ['src: site/', 'dest: /srv/site/'] },
+  config: { name: 'Copy the config', kind: 'ship', about: 'Tells nginx which site to show.', module: 'template', lines: ['src: site.conf.j2', 'dest: /etc/nginx/conf.d/site.conf'], missing: 'Destination directory /etc/nginx/conf.d does not exist' },
+  start: { name: 'Start nginx', kind: 'check', about: 'If it isn’t running yet.', module: 'service', lines: ['name: nginx', 'state: started', 'enabled: true'], missing: 'Could not find the requested service nginx: host' },
+  restart: { name: 'Restart nginx', kind: 'check', about: 'Every time, needed or not.', module: 'service', lines: ['name: nginx', 'state: restarted'], missing: 'Could not find the requested service nginx: host' },
+  reload: { name: 'Reload nginx', kind: 'check', about: 'Only after the config changed.', module: 'service', lines: ['name: nginx', 'state: reloaded'], ending: true },
 }
 
-function show(host, state, text) {
-  $('#' + host).className = 'node ' + state
-  $('#' + host + ' .state').textContent = text
+const machines = [{ name: 'web1', color: '#f2a65a' }, { name: 'web2', color: '#6fb7e9' }]
+// Every machine has: nginx, site and running (true or false), config ('', 'good' or 'edited'),
+// loaded (the config nginx really uses: '', 'own', 'good' or 'edited') and note, the result of the latest run.
+let stack = ['install', 'start']
+let ending = false // Whether the reload block is in the playbook.
+let picked = null
+let busy = false
+let turn = 0 // Goes up when a run must stop early.
+let quest = null // During the challenge: { calm, edited }.
+
+const say = (text) => { $('#status').textContent = text }
+const print = (text, className) => log($('#console'), text, className)
+const works = (m) => m.running && m.loaded === 'good' && m.site
+const used = (key) => (blocks[key].ending ? ending : stack.includes(key))
+
+const svg = (box, shapes) => `<svg viewBox="0 0 ${box}" aria-hidden="true">${shapes}</svg>`
+const ink = 'stroke="#182230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"'
+const drawings = {
+  nginx: (on) => svg('34 30', `<rect x="2" y="3" width="30" height="24" rx="4" fill="#46566c" ${ink}/><path d="M8 11h11M8 19h11" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="26" cy="15" r="3.5" fill="${on ? '#5fce93' : '#ff8a7c'}"/>`),
+  site: () => svg('34 30', `<rect x="2" y="3" width="30" height="24" rx="3" fill="#fff" ${ink}/><path d="M3 9h28" ${ink}/><path d="m7 23 7-8 5 5 3-3 5 6z" fill="#2f9461"/><circle cx="24" cy="14" r="2" fill="#f0b356"/>`),
+  good: () => svg('34 30', `<path d="M7 2h15l5 5v21H7z" fill="#fff" ${ink}/><path d="M12 12h10M12 17h10M12 22h6" stroke="#2257d6" stroke-width="2" stroke-linecap="round"/>`),
+  edited: () => svg('34 30', `<path d="M7 2h15l5 5v21H7z" fill="#fff" ${ink}/><path d="M11 12c4-5 3 7 7 1s2 8 5 2M11 21c5-4 4 5 11-2" fill="none" stroke="#bd3227" stroke-width="2.5" stroke-linecap="round"/>`),
 }
 
-function reset() {
-  done = { web1: new Set(), web2: new Set() }
-  hosts.forEach((host) => show(host, '', 'New server, nothing installed'))
-  out.textContent = ''
-  log(out, 'Two empty servers are waiting.', 'soft')
-  $('#drift').disabled = true
+/** What a visitor sees: [picture or text, mood, words]. */
+function view(m) {
+  if (m.blink) return ['…', 'shock', 'sees the site disappear for a moment']
+  if (!m.running) return ['No answer', 'slow', 'gets no answer']
+  if (m.loaded === 'own') return ['Welcome to nginx!', 'wait', 'sees only the page of nginx itself']
+  if (!works(m)) return ['404', 'shock', 'sees an error']
+  return [`<b>Your site</b>${drawings.site()}`, 'happy', 'sees your site']
 }
 
-function heading(text) {
-  log(out, '\n' + text + ' ' + '*'.repeat(Math.max(3, 44 - text.length)))
+const parts = {
+  nginx: { name: 'nginx', act: 'Switch off nginx', has: (m) => m.nginx, can: (m) => m.running, draw: (m) => drawings.nginx(m.running), text: (m) => (m.running ? 'On' : 'Off'), hit(m) { m.running = false; m.loaded = ''; return `Someone switched off nginx on ${m.name}.` } },
+  site: { name: 'Website', act: 'Delete the website', has: (m) => m.site, can: (m) => m.site, draw: drawings.site, text: () => 'Here', hit(m) { m.site = false; return `Someone deleted the website on ${m.name}.` } },
+  config: { name: 'Config', act: 'Edit the config by hand', has: (m) => m.config, can: (m) => m.config === 'good', draw: (m) => drawings[m.config](), text: (m) => (m.config === 'good' ? 'Right' : 'Edited'), hit(m) { m.config = 'edited'; if (m.running) m.loaded = 'edited'; return `Someone edited the config on ${m.name} by hand.` } },
+}
+
+const blank = (m) => Object.assign(m, { nginx: false, site: false, config: '', running: false, loaded: '', blink: false, note: 'New and empty', state: '' })
+
+for (const m of machines) {
+  m.node = el('div', 'rackrow')
+  m.box = el('div', 'rack')
+  m.stamp = el('span', 'state')
+  const top = el('div', 'racktop')
+  m.swap = el('button', '', 'New server')
+  m.swap.setAttribute('aria-label', `Replace ${m.name} with a new, empty server`)
+  m.swap.addEventListener('click', () => { blank(m); say(`${m.name} is a new, empty server now.`); drawMachines() })
+  top.append(el('strong', '', m.name), m.stamp, m.swap)
+  const bays = el('div', 'bays')
+  m.bays = {}
+  for (const [key, part] of Object.entries(parts)) {
+    const bay = el('button', 'bay')
+    const [picture, name, state] = [el('span', 'pic'), el('span', '', part.name), el('span', 'state')]
+    bay.append(picture, name, state)
+    bay.addEventListener('click', () => { say(`${part.hit(m)} Can your playbook repair it?`); m.note = 'Not right anymore'; m.state = 'bad'; drawMachines() })
+    bays.append(bay)
+    m.bays[key] = { bay, picture, state }
+  }
+  m.box.append(top, bays)
+  m.screen = el('div', 'webpage')
+  m.face = el('span', 'guest')
+  const visitor = el('div', 'looker')
+  visitor.append(m.screen, m.face)
+  m.node.append(el('div', 'road'), m.box, visitor)
+  $('#racks').append(m.node)
+}
+
+function drawMachines() {
+  for (const m of machines) {
+    for (const [key, part] of Object.entries(parts)) {
+      const { bay, picture, state } = m.bays[key]
+      put(picture, part.has(m) ? part.draw(m) : '')
+      state.textContent = part.has(m) ? part.text(m) : 'Missing'
+      bay.disabled = busy || !part.can(m)
+      bay.classList.toggle('gone', !part.has(m))
+      bay.setAttribute('aria-label', `${part.name} on ${m.name}: ${state.textContent}. ${bay.disabled ? '' : part.act}`)
+    }
+    const [picture, mood, words] = view(m)
+    put(m.screen, picture)
+    put(m.face, face(m.color, mood))
+    m.screen.setAttribute('role', 'img')
+    m.screen.setAttribute('aria-label', `A visitor of ${m.name} ${words}`)
+    m.stamp.textContent = m.note
+    m.box.className = `rack ${m.state}`
+    m.swap.disabled = busy
+  }
+}
+
+// The blocks. You pick one, then choose a place for it.
+function place(at) {
+  const key = picked
+  if (blocks[key].ending) ending = true
+  else {
+    const others = (list) => list.filter((k) => k !== key)
+    stack = [...others(stack.slice(0, at)), key, ...others(stack.slice(at))]
+  }
+  changed(key)
+}
+
+function takeOut() {
+  const key = picked
+  if (blocks[key].ending) ending = false
+  stack = stack.filter((k) => k !== key)
+  changed(key)
+}
+
+function changed(focus) {
+  picked = null
+  if (quest) quest.calm = false
+  draw()
+  if (focus) $(`[data-block="${focus}"]`).focus({ preventScroll: true })
+}
+
+function pick(key) {
+  picked = picked === key ? null : key
+  draw()
+  $(`[data-block="${key}"]`).focus({ preventScroll: true })
+}
+
+function find(under, y) {
+  if (under.closest('#blocks')) return under.closest('#blocks')
+  if (!under.closest('.book')) return null
+  if (blocks[picked].ending) return $('#ending .slot')
+  const block = under.closest('#board [data-block]')
+  const slot = under.closest('#board .slot')
+  if (slot || !block) return slot || [...document.querySelectorAll('#board .slot')].at(-1)
+  const { top, height } = block.getBoundingClientRect()
+  const at = stack.indexOf(block.dataset.block) + (y > top + height / 2 ? 1 : 0)
+  return $(`#board .slot[data-at="${at}"]`)
+}
+
+function drop(target) {
+  if (target?.matches('.slot')) return place(Number(target.dataset.at))
+  if (target) return takeOut()
+  picked = null
+  draw()
+}
+
+function blockButton(key, placed) {
+  const block = blocks[key]
+  const button = el('button', `block ${block.kind}`)
+  button.dataset.block = key
+  button.disabled = busy
+  button.setAttribute('aria-pressed', picked === key)
+  button.append(el('strong', '', block.name), el('span', 'minutes'))
+  if (!placed) button.append(el('span', 'does', block.about))
+  button.addEventListener('click', () => pick(key))
+  draggable(button, { start: () => { picked = key; draw() }, find, drop })
+  return button
+}
+
+function slot(at, text, label, forEnding = false) {
+  const button = el('button', 'slot', text)
+  button.disabled = busy || !picked || Boolean(blocks[picked].ending) !== forEnding
+  button.dataset.at = at
+  button.setAttribute('aria-label', label)
+  button.addEventListener('click', () => place(at))
+  return button
+}
+
+function draw() {
+  const left = Object.keys(blocks).filter((key) => !used(key))
+  $('#blocks').replaceChildren(...(left.length ? left.map((key) => blockButton(key)) : [el('p', 'soft', 'All blocks are in the playbook.')]))
+  const pieces = [slot(0, stack.length ? '+' : 'First task', stack.length ? 'At the top' : 'First task')]
+  stack.forEach((key, i) => pieces.push(blockButton(key, true), slot(i + 1, '+', `Below ${blocks[key].name}`)))
+  $('#board').replaceChildren(...pieces)
+  $('#ending').replaceChildren(ending ? blockButton('reload', true) : slot(0, 'Nothing yet', 'At the end, only after a change', true))
+  $('.book').classList.toggle('picking', Boolean(picked))
+  const text = picked ? `${blocks[picked].name}: now choose a place in the playbook.` : 'Drag a block into the playbook, or click it and then a place.'
+  if ($('#picked').textContent !== text) $('#picked').textContent = text
+  $('#out').hidden = !picked || !used(picked)
+  $('#cancel').hidden = !picked
+  $('#run').disabled = busy || !stack.length
+  $('#empty').disabled = busy || (!stack.length && !ending)
+  $('#yaml').textContent = yaml()
+  drawMachines()
+}
+
+function yaml() {
+  const task = (key) => {
+    const { name, module, lines } = blocks[key]
+    const notify = key === 'config' && ending ? '\n      notify: Reload nginx' : ''
+    return `    - name: ${name}\n      ansible.builtin.${module}:\n${lines.map((line) => `        ${line}`).join('\n')}${notify}`
+  }
+  const tasks = stack.length ? `  tasks:\n${stack.map(task).join('\n\n')}` : '  tasks: []'
+  return `- name: Set up web servers\n  hosts: web\n  become: true\n${tasks}${ending ? `\n\n  handlers:\n${task('reload')}` : ''}`
+}
+
+/** Does one task on one server. Returns 'ok', 'changed' or 'failed'. */
+function apply(key, m) {
+  if (blocks[key].missing && !m.nginx) return 'failed'
+  const load = () => { m.running = true; m.loaded = m.config || 'own' }
+  if (key === 'restart' || key === 'reload') return load(), 'changed'
+  if (key === 'start') return m.running ? 'ok' : (load(), 'changed')
+  if (key === 'config') return m.config === 'good' ? 'ok' : (m.config = 'good', 'changed')
+  return m[key === 'install' ? 'nginx' : 'site'] ? 'ok' : (m[key === 'install' ? 'nginx' : 'site'] = true, 'changed')
+}
+
+/** One sentence about the most important thing after a run. */
+function verdict() {
+  const failed = machines.find((m) => m.failed)
+  if (failed) return `“${blocks[failed.failed].name}” failed, because nginx isn’t installed yet. Ansible stopped there.`
+  const m = machines.find((one) => !works(one))
+  if (!m) {
+    const changes = machines.reduce((sum, one) => sum + one.changes, 0)
+    if (!changes) return 'Everything was already right, so nothing changed. That’s what you want.'
+    if (stack.includes('restart') && machines.every((one) => one.changes === 1)) return 'It works, but every run restarts nginx for nothing. Did you see the visitors?'
+    return 'Your site is up. Now run it again, or click a part of a server to break it.'
+  }
+  if (!m.nginx) return 'The servers still can’t show a website. They need nginx.'
+  if (!m.running) return 'nginx is there, but nobody started it.'
+  if (m.config === 'edited') return `Someone changed the config on ${m.name}, and no task puts it back.`
+  if (!m.config) return 'nginx runs, but it shows its own page. It needs a config.'
+  if (m.loaded !== 'good') return ending ? 'The file is right, but nginx still uses the old one. A reload only follows a change, so break the config again and run once more.' : 'The config is right now, but nginx still uses the old one. Something has to reload it.'
+  return 'nginx looks for your website, but nobody copied it.'
 }
 
 async function run() {
-  buttons.forEach((button) => { button.disabled = true })
-  out.textContent = ''
-  const count = { web1: { ok: 1, changed: 0 }, web2: { ok: 1, changed: 0 } }
-  const notified = []
-  log(out, '$ ansible-playbook -i inventory.ini playbook.yml')
-  hosts.forEach((host) => show(host, 'run', 'Connecting over SSH…'))
-  await sleep(700)
+  const mine = ++turn
+  const list = [...stack]
+  const wait = async (ms) => { await sleep(ms); return mine === turn }
+  busy = true
+  picked = null
+  $('#console').replaceChildren()
+  for (const m of machines) Object.assign(m, { ok: 1, changes: 0, failed: '', notified: false, note: 'Connecting…', state: 'run' })
+  draw()
+  say('Ansible connects to both servers over SSH, and does one task at a time.')
+  const heading = (text) => print(`\n${text} ${'*'.repeat(Math.max(3, 44 - text.length))}`)
+  print('$ ansible-playbook -i inventory.ini playbook.yml')
   heading('PLAY [Set up web servers]')
   heading('TASK [Gathering Facts]')
-  for (const host of hosts) { await sleep(250); log(out, `ok: [${host}.example.com]`, 'ok') }
+  for (const m of machines) print(`ok: [${m.name}]`, 'ok')
 
-  const step = async (kind, key, name, targets) => {
-    heading(`${kind} [${name}]`)
-    $('#task-' + key).classList.add('on')
-    targets.forEach((host) => show(host, 'run', name + '…'))
-    await sleep(700)
-    for (const host of targets) {
-      const changed = !done[host].has(key)
-      if (key !== 'reload') done[host].add(key)
-      if (changed && key === 'config') notified.push(host)
-      count[host].ok++
-      if (changed) count[host].changed++
-      log(out, `${changed ? 'changed' : 'ok'}: [${host}.example.com]`, changed ? 'run' : 'ok')
-      await sleep(200)
+  /** Sends one block to these servers. Returns false when the run was stopped. */
+  async function step(kind, key, targets) {
+    const node = $(`.book [data-block="${key}"]`)
+    const results = []
+    node.classList.add('running')
+    heading(`${kind} [${blocks[key].name}]`)
+    if (!calm) for (const m of targets) travel(`<span class="brick ${blocks[key].kind}">${blocks[key].name}</span>`, [node, m.box], { duration: 650 })
+    if (!await wait(calm ? 250 : 650)) return false
+    for (const m of targets) {
+      const wasUp = m.running
+      const result = apply(key, m)
+      results.push(result)
+      if (result === 'failed') {
+        m.failed = key
+        print(`fatal: [${m.name}]: FAILED! => {"changed": false, "msg": "${blocks[key].missing}"}`, 'bad')
+      } else {
+        m.ok++
+        if (result === 'changed') m.changes++
+        if (result === 'changed' && key === 'config') m.notified = true
+        print(`${result}: [${m.name}]`, result === 'ok' ? 'ok' : 'run')
+      }
+      m.blink = key === 'restart' && wasUp
+      m.note = { ok: 'Already right', changed: 'Changed', failed: 'Failed' }[result]
+      m.state = { ok: 'ok', changed: 'run', failed: 'bad' }[result]
     }
-    $('#task-' + key).classList.remove('on')
+    drawMachines()
+    if (!await wait(450)) return false
+    for (const m of targets) m.blink = false
+    node.classList.remove('running')
+    node.classList.add(results.includes('failed') ? 'stopped' : results.includes('changed') ? 'fresh' : 'passed')
+    node.querySelector('.minutes').textContent = results.includes('failed') ? 'Failed' : results.includes('changed') ? 'Changed' : 'OK'
+    drawMachines()
+    return true
   }
-  for (const [key, name] of tasks) await step('TASK', key, name, hosts)
-  if (notified.length) await step('RUNNING HANDLER', 'reload', 'Reload nginx', [...notified])
+
+  for (const key of list) {
+    const targets = machines.filter((m) => !m.failed)
+    if (targets.length && !await step('TASK', key, targets)) return
+  }
+  const told = ending ? machines.filter((m) => m.notified && !m.failed) : []
+  if (told.length && !await step('RUNNING HANDLER', 'reload', told)) return
 
   heading('PLAY RECAP')
-  for (const host of hosts) {
-    const { ok, changed } = count[host]
-    log(out, `${host}.example.com : ok=${ok} changed=${changed} unreachable=0 failed=0`, changed ? 'run' : 'ok')
-    show(host, 'ok', changed ? `Set up correctly, ${changed} changes made` : 'Already correct, nothing changed')
+  for (const m of machines) {
+    print(`${m.name} : ok=${m.ok} changed=${m.changes} unreachable=0 failed=${m.failed ? 1 : 0}`, m.failed ? 'bad' : m.changes ? 'run' : 'ok')
+    m.note = m.failed ? 'Failed' : m.changes ? count(m.changes, 'change') : 'Nothing to change'
+    m.state = m.failed || !works(m) ? 'bad' : 'ok'
   }
-  buttons.forEach((button) => { button.disabled = false })
+  busy = false
+  say(verdict())
+  if (quest && machines.every((m) => works(m) && !m.changes)) {
+    quest.calm = true
+    if (!quest.edited) {
+      quest.edited = true
+      say(`Good. But now: ${parts.config.hit(machines[1])} Repair it with your playbook.`)
+      Object.assign(machines[1], { note: 'Not right anymore', state: 'bad' })
+    }
+  }
+  // Unlock the buttons, but keep the result of each task in view.
+  document.querySelectorAll('.block').forEach((button) => { button.disabled = false })
+  $('#run').disabled = $('#empty').disabled = false
+  drawMachines()
+}
+
+/** Stops a run that is still going, and starts with new servers. */
+function fresh() {
+  turn++
+  busy = false
+  picked = null
+  document.querySelectorAll('.flyer').forEach((node) => node.remove())
+  machines.forEach(blank)
 }
 
 $('#run').addEventListener('click', run)
-$('#reset').addEventListener('click', reset)
-$('#drift').addEventListener('click', () => {
-  done.web2.delete('config')
-  show('web2', 'bad', 'Config was edited by hand and no longer matches')
-  $('#drift').disabled = true
+$('#empty').addEventListener('click', () => { stack = []; ending = false; changed() })
+$('#out').addEventListener('click', takeOut)
+$('#cancel').addEventListener('click', () => pick(picked))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && picked) pick(picked) })
+
+challenge({
+  title: 'hands off',
+  text: 'Build a playbook that puts your site on both servers, and changes nothing when you run it again. Then someone edits web2.',
+  first: 'Start with an empty playbook. What does a new server need first?',
+  hints: ['Install nginx, copy the website and the config, then start nginx. Restarting on every run is a change too.', 'After a new config, nginx must reload. Put that block at the end. If the file is already right, edit the config again by clicking it.'],
+  begin() {
+    fresh()
+    stack = []
+    ending = false
+    quest = { calm: false, edited: false }
+    $('#console').replaceChildren()
+    say('Two new servers are waiting.')
+    draw()
+  },
+  finish() {
+    quest = null
+    if (busy) fresh()
+    draw()
+  },
+  check() {
+    const up = !busy && machines.filter(works).length
+    const both = up === machines.length
+    const { calm: still, edited } = quest
+    return {
+      goals: [[`Servers with your site: ${machines.filter(works).length} of ${machines.length}`, both], ['Running it again changes nothing', still], [edited ? 'Repair web2' : 'Then repair what someone edits', edited && both]],
+      won: both && still && edited && 'You can run this playbook every night, and nobody has to repair a server by hand.',
+    }
+  },
 })
-reset()
+machines.forEach(blank)
+say('This playbook only installs and starts nginx. Run it, and see what your visitors get.')
+draw()
 </script>
 </body>
 </html>

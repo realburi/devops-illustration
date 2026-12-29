@@ -135,12 +135,6 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .console.typed { height: 11rem; }
 @keyframes appear { from { opacity: 0; } }
 
-/* Testing */
-#bug { min-width: 0; }
-.controls label:has(#bug) { max-width: 100%; }
-.pick { display: flex; align-items: center; gap: .5rem; min-height: 44px; margin-block: .3rem; color: var(--ink); }
-.pick select { width: 100%; min-width: 0; padding: 0 .4rem; font-size: .9375rem; }
-
 /* Caching: a picture of the shop, the roads to three cities, and the people there */
 .scene { position: relative; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); margin-top: 2rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: light-dark(#e6f0ea, #17231f); overflow: hidden; }
 .shop { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 0 .9rem 1rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); text-align: center; }
@@ -224,6 +218,58 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .pickone button { padding: .2rem; font-size: .9375rem; line-height: 1.2; }
 .keeper .icon > svg { height: 2.3rem; }
 .yard + .keepers { margin-top: 1rem; }
+
+/* Testing: a belt with four kinds of tests, and the shop at the end. Uses .scene from Caching. */
+.critters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .6rem; margin-top: 2rem; }
+.critter { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: .3rem; padding: .6rem .4rem; font-size: .875rem; line-height: 1.3; }
+.critter .pic svg { display: block; width: 3rem; } .critter .state { min-height: 1.3em; font-size: .75rem; font-weight: 600; }
+.critter[aria-pressed='true'] { border: 2px solid var(--blue); color: var(--ink); }
+.critter .state { color: var(--soft); } .critter.ok .state, .gate.ok .state { color: var(--ok); } .critter.bad .state, .gate.bad .state { color: var(--bad); } .gate.run .state { color: var(--run); }
+.scene.line { display: block; margin-top: 0; padding: 1rem 0 1.5rem; }
+.gates { display: grid; grid-template-columns: .7fr repeat(4, minmax(0, 1fr)) .8fr; list-style: none; }
+.gate { display: flex; flex-direction: column; }
+.sign { display: flex; flex: 1; flex-direction: column; align-items: center; gap: .3rem; margin-inline: .35rem; padding: .7rem .5rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); text-align: center; }
+.sign strong { font-weight: 600; } .sign .pic svg { display: block; width: 2.6rem; }
+.start .sign { border-color: transparent; background: none; }
+.shop-end .sign { padding-top: 0; } .sign .awning { align-self: stretch; height: 1.7rem; margin: 0 -.5rem .3rem; }
+.sign button { width: 100%; min-height: 38px; padding: .2rem .3rem; font-size: .875rem; line-height: 1.2; }
+.sign button[aria-pressed='true'] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.sign .state { margin-top: auto; font-size: .875rem; font-weight: 600; }
+.off .sign { border-style: dashed; } .off .pic { opacity: .4; }
+.gate.run .sign { border-color: var(--run); } .gate.ok .sign { border-color: var(--ok); } .gate.bad .sign { border-color: var(--bad); }
+.guests { display: flex; justify-content: center; gap: .3rem; } .guests .face { width: 2.6rem; }
+.spot { height: 8.2rem; border-bottom: 1px solid var(--ink); position: relative; }
+.spot::after { content: ''; position: absolute; inset: 100% 0 auto; height: .9rem; background: radial-gradient(circle at .45rem .45rem, var(--soft) .28rem, transparent .3rem) 0 0 / 1.1rem .9rem, light-dark(#c3ccd8, #37455a); border-bottom: 2px solid var(--ink); }
+.gate.run .spot::before { content: ''; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, var(--run) 45%, transparent), color-mix(in srgb, var(--run) 8%, transparent)); clip-path: polygon(30% 0, 70% 0, 95% 100%, 5% 100%); }
+.cargo { position: absolute; left: 0; top: 0; z-index: 1; width: 4.6rem; text-align: center; transition: transform .33s ease-in-out; pointer-events: none; }
+.cargo svg { display: block; width: 3.2rem; margin: 0 auto -.2rem; }
+.pieces { display: grid; border: 2px solid #182230; border-radius: 5px; overflow: hidden; }
+.piece { background: #e3c08f; color: #182230; font-size: .8125rem; font-weight: 600; line-height: 1.45; } .piece + .piece { border-top: 1px solid #182230; }
+.piece.run { background: #ffd45c; } .piece.ok { background: #8fdcb0; } .piece.bad { background: #ff9a8d; }
+.caught svg { transform: rotate(180deg); }
+
+/* Ansible: a playbook of blocks, and two servers with a visitor each. Uses .scene from Caching and .block from Build a pipeline. */
+.scene.play { grid-template-columns: 18rem minmax(0, 1fr); margin-top: 0; }
+.book { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); }
+.book > .small { margin-top: auto; } .book strong { font-weight: 600; }
+.book .stack .slot { margin-block: .25rem .7rem; } .book .stack .slot:only-child { min-height: 3rem; }
+.book .stack .block { flex-wrap: nowrap; align-items: center; min-height: 2.6rem; } .book .minutes { font-size: .8125rem; }
+#ending { padding-top: .4rem; }
+.racks { display: grid; align-self: center; gap: 2rem; }
+.rackrow { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 10rem; align-items: center; }
+.rack { padding: .7rem .8rem .8rem; border: 3px solid var(--ink); border-radius: 8px; background: light-dark(#dde4ec, #263243); }
+.rack.ok { border-color: var(--ok); } .rack.run { border-color: var(--run); } .rack.bad { border-color: var(--bad); }
+.racktop { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .7rem; margin-bottom: .6rem; } .racktop .state { flex: 1; font-size: .875rem; }
+.racktop strong { font-weight: 600; } .racktop button { min-height: 36px; padding: 0 .7rem; font-size: .875rem; }
+.bays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.bay { display: grid; justify-items: center; gap: .1rem; padding: .5rem .2rem; border: 2px dashed var(--blue); font-size: .875rem; line-height: 1.3; }
+.bay .pic { height: 2.2rem; } .bay svg { display: block; height: 2.2rem; } .rack .bay .state { color: var(--soft); font-size: .75rem; }
+.bay:disabled { border: 2px solid var(--line); opacity: 1; } .bay.gone { border-style: dashed; background: none; color: var(--soft); }
+.looker { display: flex; align-items: center; gap: .5rem; padding-left: 1rem; }
+.webpage { display: grid; flex: 1; place-items: center; min-height: 5.2rem; padding: 1.1rem .3rem .4rem; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--line) .8rem, var(--surface) .8rem); font-size: .8125rem; line-height: 1.25; text-align: center; }
+.webpage svg { display: block; width: 2.4rem; } .guest .face { display: block; width: 2.4rem; }
+.brick { display: block; padding: .35rem .7rem; border-radius: 5px; background: light-dark(#2257d6, #3f68c9); color: #fff; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.brick.check { background: light-dark(#7a3fb8, #7d4fb5); } .brick.make { background: light-dark(#46566c, #53647c); }
 
 /* Load balancer */
 .lb { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: stretch; margin-top: 1.25rem; }
@@ -466,6 +512,10 @@ summary { padding-block: .6rem; color: var(--blue); font-weight: 500; cursor: po
   .queue { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; gap: .3rem 1rem; padding: 0; } .people { flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); } .buyer .face { width: 2rem; }
   .depot { padding: 0 .5rem .5rem; } .roof { margin-inline: -.5rem; } .parcels i { width: 9px; height: 9px; }
   .road.down { grid-column: 1; height: 1rem; }
+  .critters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; } .critter { grid-template: auto auto / 2.6rem 1fr; justify-items: start; align-items: center; gap: 0 .5rem; text-align: left; } .critter .pic { grid-row: 1 / 3; } .critter .pic svg { width: 2.5rem; } .critter:last-child { grid-column: 1 / -1; }
+  .scene.line { padding: .6rem; } .gates { grid-template-columns: minmax(0, 1fr); } .gate { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); } .gate .sign { order: 1; display: grid; grid-template-columns: 1fr 1fr; justify-items: start; align-items: center; margin: .25rem 0 .25rem .4rem; text-align: left; } .sign > :not(button):not(.state):not(.pic) { grid-column: 1 / -1; } .sign .pic { display: none; } .sign .state { margin: 0; }
+  .spot { height: auto; min-height: 7.4rem; border: 0; background: light-dark(#c3ccd8, #37455a); } .spot::after { display: none; } .gate.run .spot::before { clip-path: none; } .sign .awning { width: calc(100% + 1rem); }
+  .scene.play { grid-template-columns: minmax(0, 1fr); } .rackrow { grid-template-columns: minmax(0, 1fr) 6.6rem; } .rackrow .road { display: none; } .rack { padding: .5rem; } .looker { flex-direction: column; padding-left: .5rem; } .webpage { width: 100%; }
   .doors button { flex-basis: 100%; font-size: .9375rem; line-height: 1.2; } .fire { bottom: 7.4rem; } .vault { grid-template-columns: minmax(0, 1fr); padding: .7rem; } .dial { display: none; }
   .choices .pickone { grid-column: 2 / -1; }
   .envs { gap: .6rem; } .envs .panel { padding: .8rem; } .version { font-size: 1.25rem; }

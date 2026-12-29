@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Testing | DevOps, illustrated</title>
-<meta name="description" content="Break a small shop, and see which kinds of tests notice it.">
+<meta name="description" content="Put mistakes on a belt, and see which tests stop them.">
 <meta property="og:title" content="Testing | DevOps, illustrated">
-<meta property="og:description" content="Break a small shop, and see which kinds of tests notice it.">
+<meta property="og:description" content="Put mistakes on a belt, and see which tests stop them.">
 <link rel="canonical" href="https://devops.bburi.dev/testing.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DevOps, illustrated">
@@ -37,30 +37,24 @@
 </header>
 <main class="wrap">
   <h1>Testing</h1>
-  <p class="intro">A test is a small program that tries your code and checks the answer. Some look at one sum, others click through the whole shop. Break something, choose your tests, and see which of them notice.</p>
-  <div class="controls">
-    <label>What’s broken <select id="bug"></select></label>
-    <button class="main" id="run">Run the tests</button>
-    <button id="all">Try every mistake</button>
-    <span class="soft" id="time"></span>
-  </div>
-  <section class="panel"><h2>Your tests</h2>
-    <ol class="stages four" id="kinds"></ol>
-    <p id="status" role="status" style="margin-top:1rem;min-height:3.2em"></p></section>
-  <h2 style="margin-top:2rem">What the tests touch</h2>
-  <div class="envs" id="parts"></div>
-  <div class="two" style="margin-top:1.25rem">
-    <section class="panel"><h2>What the tests say</h2><pre class="console" id="output" tabindex="0" aria-label="Test output" style="height:16rem"></pre></section>
-    <section class="panel"><h2>Mistakes, with these tests</h2><div class="checks" id="mistakes"></div></section>
-  </div>
+  <p class="intro">Every change to the shop rides past your tests. Click a mistake to put it on the belt, and see who stops it.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="critters" id="critters"></div>
+    <div class="scenebar"><p id="status" role="status"></p>
+      <div class="actions"><button class="main" id="all">Try the first four</button></div></div>
+    <div class="scene line" id="scene">
+      <ol class="gates" id="gates"></ol>
+      <div class="cargo" id="cargo"><span id="rider"></span><div class="pieces" id="layers"></div></div>
+    </div>
+    <p id="time" style="margin-top:1rem"></p>
+    <details><summary>Show what the tests print</summary><pre class="console short" id="output" tabindex="0" aria-label="Test output"></pre></details>
+  </section>
   <section id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
-    <p>A small test is quick and points at the mistake. A big test sees more, but it’s slow, and it only tells you that something is wrong somewhere. That’s why most teams have many small tests and only a few big ones.</p>
-    <p>Every kind misses something. A unit test uses a stand-in for the database, so it can’t know what the real one refuses. One visitor can’t tell you what happens with 500.</p>
-    <p>Passing tests only prove what someone thought to check. No test knows that a bike shouldn’t cost €9.</p>
-    <p>A test that sometimes fails for no reason is worse than it looks. People learn to press “run again”, and then they do that with a real mistake too.</p>
-    <p>The minutes are examples. Tests help most when nobody can forget to run them, and that’s what CI/CD is for.</p></section>
-  <section style="margin-top:2.5rem"><h2>Words you’ll hear</h2>
+    <p>A small test is quick, and points at the mistake. A big test sees more, but it’s slow.</p>
+    <p>Every kind misses something, so you need a few of each.</p>
+    <p>No test knows that a bike shouldn’t cost €9, unless someone wrote that down.</p></section>
+  <details><summary>Words you’ll hear</summary>
     <dl class="terms">
       <div><dt>Unit test</dt><dd>Tries one small part of the code by itself.</dd></div>
       <div><dt>Integration test</dt><dd>Tries whether parts work together, such as the code and a real database.</dd></div>
@@ -70,7 +64,7 @@
       <div><dt>Regression</dt><dd>Something that used to work and is broken now. A test for every fixed mistake keeps it from coming back.</dd></div>
       <div><dt>Flaky test</dt><dd>A test that sometimes fails when nothing is wrong.</dd></div>
       <div><dt>Coverage</dt><dd>How much of the code the tests run. It doesn’t say whether they check the right things.</dd></div>
-    </dl></section>
+    </dl></details>
   <nav class="next" aria-label="Previous and next topic"><a href="git.html">← Git</a><a href="containers.html">Next: Containers →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
@@ -78,20 +72,15 @@
 <script>
 // The kinds run in this order, and the first failure stops the rest. "touches" lists the parts a kind uses.
 const kinds = {
-  unit: { name: 'Unit tests', about: 'One small part at a time.', touches: ['code'], file: 'cart.test.js', sizes: { on: ['On', 1] } },
-  integration: { name: 'Integration tests', about: 'The code with a real database.', touches: ['code', 'database'], file: 'orders.test.js', sizes: { on: ['On', 2] } },
-  browser: { name: 'Browser tests', about: 'Clicks through the shop.', touches: ['page', 'code', 'database'], file: 'checkout.spec.js', sizes: { one: ['One simple order', 3], every: ['Every kind of order', 14] } },
-  load: { name: 'Load test', about: '500 visitors at once.', touches: ['page', 'code', 'database'], file: 'busy-day.js', sizes: { on: ['On', 4] } },
+  unit: { name: 'Unit tests', about: 'One small part', touches: ['code'], file: 'cart.test.js', sizes: { on: ['Use it', 1] } },
+  integration: { name: 'Integration tests', about: 'Code and database', touches: ['code', 'database'], file: 'orders.test.js', sizes: { on: ['Use it', 2] } },
+  browser: { name: 'Browser tests', about: 'Clicks like a visitor', touches: ['page', 'code', 'database'], file: 'checkout.spec.js', sizes: { one: ['One order', 3], every: ['Every order', 14] } },
+  load: { name: 'Load test', about: '500 visitors at once', touches: ['page', 'code', 'database'], file: 'busy-day.js', sizes: { on: ['Use it', 4] } },
 }
-const parts = {
-  page: { name: 'Checkout page', about: 'What visitors click' },
-  code: { name: 'Shop code', about: 'Works out the total' },
-  database: { name: 'Database', about: 'Keeps the orders' },
-}
+const parts = { page: { name: 'Page' }, code: { name: 'Code' }, database: { name: 'Data' } } // The layers of a change.
 
 // "foundBy" has the lines a test prints when it finds the mistake. A key can name one size, such as "browser every".
 const bugs = {
-  none: { name: 'Nothing' },
   discount: {
     name: 'A discount is counted twice', harm: 'visitors with a discount pay too little',
     foundBy: { unit: ['a discount counts once', 'expected 810, received 729'], 'browser every': ['order with a discount', 'expected total €810, received €729'] },
@@ -109,15 +98,20 @@ const bugs = {
     foundBy: { load: ['pages load within 1 second', 'took 4.2 seconds with 500 visitors'] },
   },
   price: { name: 'A bike costs €9 instead of €900', harm: 'the shop sells bikes for €9' },
-  flaky: { name: 'Nothing, but one test is flaky' },
+  flaky: { name: 'Only a flaky test' },
+  none: { name: 'No mistake' },
 }
 const mistakes = ['discount', 'names', 'button', 'slow'] // The ones a test can find.
+
+const critters = { discount: '#e2574c', names: '#8f6fe0', button: '#3a6fd8', slow: '#2f9461', price: '#e0a020', flaky: '#8a97a8', none: '' }
 
 let plan = { unit: 'on', integration: '', browser: '', load: '' }
 let found = {} // For each mistake: { by, minutes }, until the tests change.
 let busy = false
 let turn = 0 // Goes up when a run must stop early.
 let flakyRuns = 0
+let rider = 'discount' // The mistake on the belt.
+let spot // Where the change is now.
 
 const say = (text) => { $('#status').textContent = text }
 const print = (text, className) => log($('#output'), text, className)
@@ -126,65 +120,112 @@ const minutesOf = (key) => kinds[key].sizes[plan[key]][1]
 const total = () => chosen().reduce((sum, key) => sum + minutesOf(key), 0)
 const minutes = (n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`
 
-for (const [key, bug] of Object.entries(bugs)) $('#bug').append(new Option(bug.name, key))
-$('#bug').value = 'discount'
+const svg = (box, shapes) => `<svg viewBox="0 0 ${box}" aria-hidden="true">${shapes}</svg>`
+const ink = 'stroke="#182230" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+/** A small bug, or a tick when nothing is wrong. The flaky one is only half there. */
+const critter = (key) => svg('44 36', key === 'none' ? `<circle cx="22" cy="18" r="14" fill="#5fce93" ${ink}/><path d="m15 18 5 5 9-10" fill="none" stroke="#182230" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+  : `<g ${key === 'flaky' ? 'stroke-dasharray="3 3"' : ''} ${ink} fill="none"><path stroke="currentColor" d="M8 14 2 10M7 22H1M9 29l-6 4M36 14l6-4M37 22h6M35 29l6 4M17 7l-4-5M27 7l4-5"/><ellipse cx="22" cy="21" rx="15" ry="13" fill="${critters[key]}"/></g><g fill="#fff"><circle cx="17" cy="16" r="4.5"/><circle cx="27" cy="16" r="4.5"/></g><g fill="#182230"><circle cx="18" cy="17" r="2"/><circle cx="28" cy="17" r="2"/></g><path d="M17 26q5 4 10 0" fill="none" stroke="#182230" stroke-width="2" stroke-linecap="round"/>`)
+const icons = {
+  unit: svg('40 40', `<circle cx="17" cy="17" r="11" fill="#fff" ${ink}/><path d="m25 25 10 10" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M12 17h10M17 12v10" stroke="#2257d6" stroke-width="2.5"/>`),
+  integration: svg('40 40', `<path d="M3 10h13v6a4 4 0 1 1 0 8v6H3z" fill="#6fb7e9" ${ink}/><path d="M37 10H21v6a4 4 0 1 1 0 8v6h16z" fill="#f2a65a" ${ink}/>`),
+  browser: svg('40 40', `<rect x="3" y="5" width="34" height="28" rx="3" fill="#fff" ${ink}/><path d="M4 12h32" ${ink}/><path d="m17 17 13 6-6 2-2 6z" fill="#2257d6" ${ink}/>`),
+  load: svg('40 40', ['#f2a65a', '#6fb7e9', '#8fcf7a', '#e58bb8', '#b79bea'].map((c, i) => `<circle cx="${[8, 20, 32, 14, 26][i]}" cy="${[12, 12, 12, 26, 26][i]}" r="6" fill="${c}" ${ink}/>`).join('')),
+}
 
-for (const [key, kind] of Object.entries(kinds)) {
-  kind.node = el('li', 'node')
-  kind.state = el('span', 'state')
-  const label = el('label', 'pick')
-  if (Object.keys(kind.sizes).length > 1) {
-    kind.input = el('select')
-    kind.input.setAttribute('aria-label', kind.name)
-    kind.input.append(new Option('Off', ''), ...Object.entries(kind.sizes).map(([size, [name, time]]) => new Option(`${name}, ${time} min`, size)))
-    label.append(kind.input)
-  } else {
-    kind.input = el('input')
-    kind.input.type = 'checkbox'
-    kind.input.setAttribute('aria-label', kind.name)
-    label.append(kind.input, `Use, ${kind.sizes.on[1]} min`)
+// The start of the belt, the four kinds of tests, and the shop at the end.
+const stops = {}
+for (const key of ['start', ...Object.keys(kinds), 'shop']) {
+  const node = el('li', `gate ${key === 'shop' ? 'shop-end' : key}`)
+  const sign = el('div', 'sign')
+  stops[key] = el('div', 'spot')
+  node.append(sign, stops[key])
+  $('#gates').append(node)
+  if (key === 'start') { sign.append(el('strong', '', 'A change')); continue }
+  if (key === 'shop') {
+    sign.append(el('span', 'awning'), el('strong', '', 'Your shop'), el('span', 'guests'))
+    continue
   }
-  kind.input.addEventListener('change', () => {
-    plan[key] = kind.input.type === 'checkbox' ? (kind.input.checked ? 'on' : '') : kind.input.value
-    fresh()
+  const kind = kinds[key]
+  const picture = el('span', 'pic')
+  picture.innerHTML = icons[key]
+  kind.node = node
+  kind.state = el('span', 'state')
+  kind.buttons = Object.entries(kind.sizes).map(([size, [name, time]]) => {
+    const button = el('button', '', `${name}, ${time} min`)
+    button.dataset.size = size
+    button.setAttribute('aria-label', `${kind.name}: ${name}, ${minutes(time)}`)
+    button.addEventListener('click', () => {
+      plan[key] = plan[key] === size ? '' : size
+      fresh()
+    })
+    return button
   })
-  kind.node.append(el('strong', '', kind.name), el('div', 'small', kind.about), label, kind.state)
-  $('#kinds').append(kind.node)
+  sign.append(picture, el('strong', '', kind.name), el('span', 'small soft', kind.about), ...kind.buttons, kind.state)
 }
 for (const part of Object.values(parts)) {
-  part.node = el('div', 'node')
-  part.state = el('div', 'state')
-  part.node.append(el('strong', '', part.name), el('div', 'small', part.about), part.state)
-  $('#parts').append(part.node)
+  part.node = el('span', 'piece', part.name)
+  $('#layers').append(part.node)
+}
+for (const key of Object.keys(critters)) {
+  const card = el('button', 'critter')
+  const picture = el('span', 'pic')
+  picture.innerHTML = critter(key)
+  card.append(picture, el('span', '', bugs[key].name), el('span', 'state'))
+  card.addEventListener('click', () => start(async () => {
+    say('Off it goes.')
+    const result = await test(key, 1000)
+    if (result) say(explain(key, result))
+  }))
+  bugs[key].card = card
+  $('#critters').append(card)
 }
 
-function show(item, state, text) {
-  item.node.className = 'node ' + state
-  item.state.textContent = text
+function show(kind, state, text) {
+  kind.node.classList.remove('ok', 'run', 'bad')
+  if (state) kind.node.classList.add(state)
+  kind.state.textContent = text
 }
 
-/** Puts every test and part back to the start of a run. */
+/** Moves the change along the belt. */
+function moveTo(name) {
+  spot = name
+  const scene = $('#scene').getBoundingClientRect()
+  const r = stops[name].getBoundingClientRect()
+  $('#cargo').style.transform = `translate(${r.left + r.width / 2 - scene.left}px, ${r.bottom - scene.top}px) translate(-50%, -100%)`
+}
+
+function guests(mood) {
+  put($('.guests'), ['#f2a65a', '#6fb7e9'].map((color) => face(color, mood)).join(''))
+}
+
+/** Puts a new change at the start of the belt. */
 function clear() {
-  for (const [key, kind] of Object.entries(kinds)) show(kind, '', plan[key] ? 'Waiting' : 'Off')
-  for (const part of Object.values(parts)) show(part, '', 'Not tested')
+  for (const [key, kind] of Object.entries(kinds)) show(kind, '', plan[key] ? 'Ready' : 'Off')
+  for (const part of Object.values(parts)) part.node.className = 'piece'
+  $('#cargo').classList.remove('caught')
+  put($('#rider'), critter(rider))
+  guests('wait')
+  moveTo('start')
 }
 
 function draw() {
   for (const [key, kind] of Object.entries(kinds)) {
-    if (kind.input.type === 'checkbox') kind.input.checked = Boolean(plan[key])
-    else kind.input.value = plan[key]
-    kind.input.disabled = busy
+    kind.node.classList.toggle('off', !plan[key])
+    for (const button of kind.buttons) {
+      button.setAttribute('aria-pressed', plan[key] === button.dataset.size)
+      button.disabled = busy
+    }
   }
-  $('#bug').disabled = busy
-  $('#run').disabled = $('#all').disabled = busy || !chosen().length
-  $('#time').textContent = chosen().length ? `All your tests take ${minutes(total())}.` : ''
-  $('#mistakes').replaceChildren(...mistakes.map((key) => {
+  $('#all').disabled = busy
+  $('#time').textContent = chosen().length ? `A good change waits ${minutes(total())} for your tests.` : 'No tests, so nobody waits. And nobody checks.'
+  for (const [key, { card }] of Object.entries(bugs)) {
     const result = found[key]
-    const row = el('div', `node still ${result ? (result.by ? 'ok' : 'bad') : ''}`)
-    const text = !result ? 'Not tried yet' : result.by ? `Found by ${result.by === 'load' ? 'the ' : ''}${kinds[result.by].name.toLowerCase()} after ${minutes(result.minutes)}` : 'Nobody noticed'
-    row.append(el('strong', '', bugs[key].name), el('span', 'state', text))
-    return row
-  }))
+    card.disabled = busy
+    card.setAttribute('aria-pressed', key === rider)
+    card.classList.toggle('ok', Boolean(result?.by))
+    card.classList.toggle('bad', Boolean(result && !result.by))
+    card.lastChild.textContent = !result ? '' : result.by ? `Stopped after ${result.minutes} min` : 'Reached visitors'
+  }
 }
 
 /** The tests changed, so earlier results don't count anymore. */
@@ -192,41 +233,52 @@ function fresh() {
   found = {}
   clear()
   draw()
-  say(chosen().length ? 'Ready. Run the tests to see what they notice.' : 'Without tests, your visitors find the mistakes. Choose at least one kind.')
+  say(chosen().length ? 'Click a mistake to put it on the belt.' : 'Without tests, your visitors find the mistakes. Try it.')
 }
 
-/** Runs the chosen tests against one mistake. Returns null when the run was stopped early. */
+/** Sends one mistake past the chosen tests. Returns null when the run was stopped early. */
 async function test(key, pause) {
   const mine = turn
   const bug = bugs[key]
   const flaky = key === 'flaky' && plan.browser && flakyRuns++ % 2 === 0
   const result = { by: null, minutes: 0 }
+  rider = key
   clear()
+  draw()
   $('#output').replaceChildren()
-  for (const name of chosen()) {
-    const kind = kinds[name]
-    if (result.by) { show(kind, '', 'Not needed'); continue }
-    show(kind, 'run', 'Running…')
-    for (const [id, part] of Object.entries(parts)) {
-      if (kind.touches.includes(id)) show(part, 'run', 'Being tested')
-      else if (part.node.classList.contains('run')) show(part, 'ok', 'Tested')
+  await sleep(pause / 3)
+  for (const [name, kind] of Object.entries(kinds)) {
+    if (mine !== turn) return null
+    moveTo(name)
+    if (!plan[name]) {
+      await sleep(pause / 3)
+      continue
     }
+    show(kind, 'run', 'Looking…')
+    for (const [id, part] of Object.entries(parts)) part.node.classList.toggle('run', kind.touches.includes(id))
     await sleep(pause)
     if (mine !== turn) return null
     result.minutes += minutesOf(name)
     const lines = bug.foundBy?.[name] || bug.foundBy?.[`${name} ${plan[name]}`] || (flaky && name === 'browser' && ['order a bike', 'timed out waiting for the page'])
+    print(`${lines ? '✗' : '✓'} ${kind.file}`, lines ? 'bad' : 'ok')
     if (lines) {
-      result.by = name
-      print(`✗ ${kind.file}`, 'bad')
       print(`    ${lines[0]}`)
       print(`    ${lines[1]}`, 'bad')
-      show(kind, 'bad', 'Failed')
-    } else {
-      print(`✓ ${kind.file}`, 'ok')
-      show(kind, 'ok', 'Passed')
     }
+    show(kind, lines ? 'bad' : 'ok', lines ? 'Stopped it' : 'Passed')
     // A failing test can only point at everything it used.
-    for (const id of kind.touches) show(parts[id], lines ? 'bad' : 'ok', !lines ? 'Tested' : kind.touches.length > 1 ? 'Maybe here' : 'It’s in here')
+    for (const [id, part] of Object.entries(parts)) if (kind.touches.includes(id)) part.node.className = `piece ${lines ? 'bad' : 'ok'}`
+    if (lines) {
+      result.by = name
+      $('#cargo').classList.add('caught')
+      break
+    }
+  }
+  if (!result.by) {
+    moveTo('shop')
+    await sleep(pause / 2)
+    if (mine !== turn) return null
+    guests(bug.harm ? 'shock' : 'happy')
   }
   if (mistakes.includes(key)) found[key] = result
   return result
@@ -234,14 +286,16 @@ async function test(key, pause) {
 
 function explain(key, { by, minutes: spent }) {
   const bug = bugs[key]
-  if (key === 'none') return `Everything passed after ${minutes(spent)}, and nothing is wrong.`
   if (key === 'flaky') {
-    if (!plan.browser) return 'Everything passed. The flaky test is a browser test, and you don’t use those now.'
-    return by ? 'A test failed, but the shop is fine. The page was just slow to load this time. Run the tests again.' : 'Now everything passed, and nobody changed a thing. How will you know if the next failure is real?'
+    if (!plan.browser) return 'Nothing is wrong. The flaky test is a browser test, and you don’t use those now.'
+    return by ? 'Stopped, but the shop is fine! The page was just slow to load. Click it again.' : 'Now it passed, and nobody changed a thing. How will you know if the next failure is real?'
   }
-  if (!by) return key === 'price' ? `Everything passed, but ${bug.harm}. The code does what it should. The price itself is wrong, and no test checks that.` : `Everything passed, but ${bug.harm}. These tests don’t look there.`
-  const where = kinds[by].touches.length > 1 ? 'It could be in any of the parts below, so you still have to search.' : 'Only one part was tested, so you know where to look.'
-  return `${by === 'load' ? 'The load test' : kinds[by].name} found it after ${minutes(spent)}. ${where}`
+  if (!by) {
+    if (key === 'none') return 'Nothing was wrong, and it went straight to your visitors.'
+    return key === 'price' ? `It got through, so ${bug.harm}. The code is fine, only the price is wrong.` : `It got through, so ${bug.harm}. ${chosen().length ? 'These tests don’t look there.' : 'There were no tests.'}`
+  }
+  const where = kinds[by].touches.length > 1 ? `It can be in any of the ${kinds[by].touches.length} red layers, so you still have to search.` : 'Only one layer is red, so you know where to look.'
+  return `Stopped after ${minutes(spent)}. ${where}`
 }
 
 async function start(work) {
@@ -254,29 +308,18 @@ async function start(work) {
   draw()
 }
 
-$('#run').addEventListener('click', () => start(async () => {
-  const key = $('#bug').value
-  say('Running the tests, the quickest first.')
-  const result = await test(key, 1100)
-  if (result) say(explain(key, result))
-}))
-
 $('#all').addEventListener('click', () => start(async () => {
   found = {}
   for (const key of mistakes) {
-    $('#bug').value = key
     say(`Trying: ${bugs[key].name}.`)
     if (!await test(key, 450)) return
     draw()
+    await sleep(350)
   }
   const missed = mistakes.filter((key) => !found[key].by).length
-  say(missed ? `${missed} of ${mistakes.length} mistakes would reach your visitors.` : `Your tests found every mistake. A good change waits ${minutes(total())}.`)
+  say(missed ? `${missed} of ${mistakes.length} mistakes reached your visitors.` : `Your tests stopped every mistake. A good change waits ${minutes(total())}.`)
 }))
-$('#bug').addEventListener('change', () => {
-  clear()
-  $('#output').replaceChildren()
-  say('Ready. Run the tests to see what they notice.')
-})
+window.addEventListener('resize', () => moveTo(spot))
 
 /** Stops a run that is still going. */
 function halt() {
@@ -286,8 +329,8 @@ function halt() {
 
 challenge({
   title: 'ten minutes',
-  text: 'This team tests everything in the browser. It works, but every change waits 18 minutes, so people started to skip the tests. Find all four mistakes, and let nobody wait longer than 10 minutes.',
-  first: 'Change the tests, then press “Try every mistake”.',
+  text: 'This team tests everything in the browser, and every change waits 18 minutes. Stop the first four mistakes, but wait at most 10 minutes.',
+  first: 'Change the tests, then press “Try the first four”.',
   hints: ['Which mistakes really need a browser? A smaller test can find the others.', 'One simple order in the browser is enough for the button. Now find a quick test for the discount, and one for the long names.'],
   begin() {
     halt()
@@ -300,11 +343,13 @@ challenge({
   },
   check() {
     const count = mistakes.filter((key) => found[key]?.by).length
-    const goals = [[`Mistakes found: ${count} of ${mistakes.length}`, count === mistakes.length], [`Ready within 10 minutes, now ${total()}`, chosen().length > 0 && total() <= 10]]
+    const goals = [[`Mistakes stopped: ${count} of ${mistakes.length}`, count === mistakes.length], [`Ready within 10 minutes, now ${total()}`, chosen().length > 0 && total() <= 10]]
     return { goals, won: !busy && goals.every(([, done]) => done) && 'Small tests do most of the work now, and the browser only checks what needs a browser.' }
   },
 })
 fresh()
+// The font can move things a little.
+document.fonts.ready.then(() => moveTo(spot))
 </script>
 </body>
 </html>

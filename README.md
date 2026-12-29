@@ -12,7 +12,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Caching and CDNs](https://devops.bburi.dev/caching.html) | Choose what a CDN and browsers may keep, then change the price and see who gets the old one. Ends with a challenge |
 | [Git](https://devops.bburi.dev/git.html) | Branch, commit and merge while a colleague changes the same file. Ends with a challenge |
-| [Testing](https://devops.bburi.dev/testing.html) | Break a small shop, and see which tests notice. Ends with a challenge |
+| [Testing](https://devops.bburi.dev/testing.html) | Put mistakes on a belt, and see which tests stop them. Ends with a challenge |
 | [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
 | [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |
 | [CI/CD](https://devops.bburi.dev/cicd.html) | Break the build, a test or production itself, then roll back |
@@ -21,7 +21,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [Databases and backups](https://devops.bburi.dev/databases.html) | Crash a server or delete every order, and see what a copy, a backup and a log can bring back. Ends with a challenge |
 | [Infrastructure as Code](https://devops.bburi.dev/iac.html) | Pick resources, apply, and see only the difference change. Then undo a change someone made by hand |
 | [Build a network](https://devops.bburi.dev/network.html) | Place servers and firewalls, and see who gets in |
-| [Ansible](https://devops.bburi.dev/ansible.html) | Run a playbook twice, then repair a server someone edited by hand |
+| [Ansible](https://devops.bburi.dev/ansible.html) | Build a playbook from blocks, run it on two servers, then break them and repair them. Ends with a challenge |
 | [Kubernetes](https://devops.bburi.dev/kubernetes.html) | Delete pods, turn off a server, and roll out a broken version. Ends with a challenge |
 | [Fill a cluster](https://devops.bburi.dev/cluster.html) | Fit pods onto servers, then lose one |
 | [On call](https://devops.bburi.dev/on-call.html) | A game: sixteen incidents in five shifts, from your first day to a surprise shift |
