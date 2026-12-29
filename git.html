@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Git | DevOps, illustrated</title>
-<meta name="description" content="Work on the same files with other people, and put the changes together.">
+<meta name="description" content="Add wagons to your own track, and join them with the ones from a colleague.">
 <meta property="og:title" content="Git | DevOps, illustrated">
-<meta property="og:description" content="Work on the same files with other people, and put the changes together.">
+<meta property="og:description" content="Add wagons to your own track, and join them with the ones from a colleague.">
 <link rel="canonical" href="https://devops.bburi.dev/git.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DevOps, illustrated">
@@ -37,7 +37,7 @@
 </header>
 <main class="wrap">
   <h1>Git</h1>
-  <p class="intro">Git remembers every version of your files, and lets people work on them at the same time. You and Sam both work on this shop page. Make a branch, change something, and bring it back to main.</p>
+  <p class="intro">Every saved change is a wagon. You and Sam work on the same shop page, each on your own track. Bring them together.</p>
   <div id="simulation"></div>
   <div class="gitbar">
   <div class="controls">
@@ -49,26 +49,25 @@
   </div>
   <p id="status" role="status"></p>
   </div>
-  <section class="panel"><h2>History</h2>
-    <div class="history" id="history" tabindex="0" role="group" aria-label="History, scrolls sideways"></div></section>
-  <div class="two" style="margin-top:1.25rem">
-    <section class="panel"><h2 id="mineTitle"></h2>
-      <pre class="code" id="mine" tabindex="0"></pre>
-      <div class="actions" id="edits"></div>
-      <div class="actions" id="choice" hidden><button class="main" id="keepMine">Keep mine</button><button id="keepSam">Keep Sam’s</button></div></section>
-    <section class="panel"><h2>Main, the version everyone shares</h2>
-      <pre class="code" id="shared" tabindex="0"></pre>
-      <div class="actions" id="sam"></div>
-      <div class="actions"><button id="undo">Undo the last change on main</button></div></section>
+  <div class="scene tracks" id="scene">
+    <div class="signs"><strong>main</strong><strong id="mySign">Your branch</strong></div>
+    <div class="railway" id="railway" tabindex="0" role="group" aria-label="History, scrolls sideways"><div id="train"></div></div>
+    <div class="clash" id="choice" hidden><strong>Two wagons, one spot. Which one stays?</strong><button id="keepMine"></button><button id="keepSam"></button></div>
   </div>
-  <section class="panel" style="margin-top:1.25rem"><h2>What you’d type</h2><pre class="console typed" id="typed" tabindex="0" aria-label="Git commands"></pre></section>
+  <div class="versions">
+    <section class="panel"><h2 id="mineTitle"></h2><div class="shoppage" id="mine"></div><p class="small" id="mineNote"></p></section>
+    <section class="panel"><h2>main, what visitors see</h2><div class="shoppage" id="shared"></div>
+      <p class="small" id="sharedNote"></p><button id="undo">Undo the last change</button></section>
+    <section class="panel"><h2>Look back</h2><div class="shoppage" id="old"></div><p class="small" id="oldNote"></p></section>
+  </div>
+  <details><summary>Show the real file</summary><pre class="code panel" id="file" tabindex="0"></pre></details>
+  <details style="margin-top:0"><summary>Show the real commands</summary><pre class="console typed" id="typed" tabindex="0" aria-label="Git commands"></pre></details>
   <section id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
-    <p>A commit is saved on your own computer first. Others see it only after you push. That is why the circle has a dashed line until then.</p>
-    <p>If you and Sam change different lines, Git puts both changes together by itself. If you change the same line, it can’t know who is right, so it asks you. That’s a conflict. It’s normal, and nothing is broken.</p>
-    <p>Undoing doesn’t erase anything. It adds a new commit that does the opposite, so everyone can see what happened.</p>
-    <p>In most teams, a push also starts the automatic tests. That’s the next topic.</p></section>
-  <section style="margin-top:2.5rem"><h2>Words you’ll hear</h2>
+    <p>A commit stays on your own computer until you push it.</p>
+    <p>A conflict is normal. You both changed the same line, so Git asks you.</p>
+    <p>Undoing adds a wagon that does the opposite. Nothing disappears.</p></section>
+  <details><summary>Words you’ll hear</summary>
     <dl class="terms">
       <div><dt>Repository</dt><dd>The project folder with its whole history. People often say repo.</dd></div>
       <div><dt>Commit</dt><dd>A saved version, with a short message about what changed.</dd></div>
@@ -76,7 +75,7 @@
       <div><dt>Push and pull</dt><dd>Send your commits to the shared server, and get the commits of others.</dd></div>
       <div><dt>Merge</dt><dd>Put the changes of two branches together.</dd></div>
       <div><dt>Pull request</dt><dd>Asking to merge your branch, so someone can look at it first. GitLab calls it a merge request.</dd></div>
-    </dl></section>
+    </dl></details>
   <nav class="next" aria-label="Previous and next topic"><a href="caching.html">← Caching and CDNs</a><a href="testing.html">Next: Testing →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
@@ -97,7 +96,9 @@ let main = null // The newest commit on main.
 let branch = null // { tip, base, draft }. The base is the last commit from main that the branch has.
 let conflict = null // { left, files } while you choose between two versions.
 let quiet = false // Sam takes a break during the challenge.
+let old = null // The wagon you look back at.
 
+const people = { You: '#f2a65a', Sam: '#6fb7e9' }
 const say = (text) => { $('#status').textContent = text }
 const type = (text, className = '') => log($('#typed'), text, className)
 const changed = (from, to) => parts.filter((p) => from[p] !== to[p])
@@ -140,57 +141,111 @@ function next(list, current, avoid) {
   }
 }
 
-function drawHistory() {
-  const WIDTH = 92
-  const x = (c) => 46 + commits.indexOf(c) * WIDTH
-  const y = (c) => (c.row ? 142 : 58)
-  const svg = (tag, attributes, text = '') => {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value)
-    node.textContent = text
-    return node
-  }
-  const width = Math.max(commits.length * WIDTH, 280)
-  const picture = svg('svg', { width, height: 200, role: 'img', 'aria-label': `${commits.length} commits. ${commits.map((c) => `${c.who}: ${c.text}, on ${c.row ? 'your branch' : 'main'}`).join('. ')}` })
+const WIDTH = 116
+const x = (c) => 62 + commits.indexOf(c) * WIDTH
+const y = (c) => (c.row ? 214 : 96)
+
+/** A wagon with its driver. The rail is at the bottom. */
+const wagon = (c, text = c.text) => `${face(people[c.who], 'happy')}<span class="load">${text}</span><span class="wheels"></span>`
+
+/** What a wagon carries. A new price is short enough to show. */
+const load = (c) => (c.text === 'Price' ? c.files.price : c.text)
+
+function drawTrain() {
+  const width = Math.max(62 + commits.length * WIDTH, 300)
+  const tracks = []
+  let end = x(main) + 52 // How far the main track goes.
   for (const c of commits) {
-    c.parents.forEach((p) => {
-      const [x1, y1, x2, y2] = [x(p), y(p), x(c), y(c)]
-      // A line between branches bends next to the commit on your branch.
-      const bend = p.row === c.row ? `L${x2} ${y2}` : c.row ? `C${x1 + 46} ${y1} ${x1 + 26} ${y2} ${Math.min(x1 + WIDTH, x2)} ${y2} L${x2} ${y2}` : `L${x2 - WIDTH} ${y1} C${x2 - 26} ${y1} ${x2 - 46} ${y2} ${x2} ${y2}`
-      picture.append(svg('path', { d: `M${x1} ${y1} ${bend}`, class: p.row || c.row ? 'yours' : 'shared' }))
-    })
+    for (const p of c.parents) {
+      const [x1, x2] = [x(p), x(c)]
+      if (p.row && c.row) tracks.push(`M${x1} 214 L${x2} 214`)
+      else if (p.row) tracks.push(`M${x1} 214 L${x2 - WIDTH} 214 C${x2 - 32} 214 ${x2 - 58} 96 ${x2} 96`)
+      else if (c.row) {
+        // A new branch leaves main right away. Work from main joins just before the wagon that needs it.
+        const from = c.parents.length > 1 ? x2 - WIDTH : x1
+        end = Math.max(end, from)
+        tracks.push(`M${from} 96 C${from + 58} 96 ${from + 32} 214 ${from + WIDTH} 214 L${x2} 214`)
+      }
+    }
   }
-  for (const c of commits) {
-    picture.append(svg('circle', { cx: x(c), cy: y(c), r: 13, class: `${c.row ? 'yours' : 'shared'}${c.local ? ' local' : ''}${c === commits.at(-1) ? ' newest' : ''}` }))
-    const top = c.row ? y(c) + 32 : y(c) - 38
-    picture.append(svg('text', { x: x(c), y: top }, c.text), svg('text', { x: x(c), y: top + 17, class: 'who' }, c.who))
-  }
-  $('#history').replaceChildren(picture)
-  $('#history').scrollLeft = width
+  tracks.push(`M10 96 L${end} 96`)
+  if (branch?.tip.row) tracks.push(`M${x(branch.tip)} 214 l52 0`)
+  const d = tracks.join(' ')
+  const train = $('#train')
+  const grew = train.children.length - 1 < commits.length
+  train.style.width = `${width}px`
+  // The wagons stay the same buttons, so the keyboard doesn't lose its place.
+  if (!train.firstChild) train.append(el('div'))
+  put(train.firstChild, `<svg width="${width}" height="232" aria-hidden="true"><path class="rail" d="${d}"/><path class="between" d="${d}"/><path class="ties" d="${d}"/></svg>`)
+  while (train.children.length - 1 > commits.length) train.lastChild.remove()
+  commits.forEach((c, i) => {
+    let node = train.children[i + 1]
+    if (!node) {
+      node = train.appendChild(el('button', 'wagon'))
+      node.addEventListener('click', () => { old = old === commits[i] ? null : commits[i]; draw() })
+    }
+    node.className = `wagon ${c.row ? 'yours' : ''} ${c.local ? 'local' : ''}`
+    node.style.left = `${x(c)}px`
+    node.style.top = `${y(c)}px`
+    put(node, wagon(c, load(c)))
+    node.setAttribute('aria-pressed', c === old)
+    node.setAttribute('aria-label', `${c.who}, on ${c.row ? 'your branch' : 'main'}: ${load(c)}${c.local ? ', not pushed yet' : ''}. Look at this version`)
+  })
+  if (grew) $('#railway').scrollLeft = width
 }
 
-function show(target, list) {
-  target.replaceChildren(...list.map(([text, on]) => el('span', on ? 'on' : '', text + '\n')))
+/** The shop page. Every part of it is a button, except when you look back. */
+const pages = {}
+for (const [id, act] of [['mine', (part) => edit(part)], ['shared', (part) => samChanges(part)], ['old', null]]) {
+  pages[id] = {}
+  const picture = el('span')
+  picture.innerHTML = shoe('#8a5a33')
+  for (const part of parts) {
+    const node = pages[id][part] = el(act ? 'button' : 'span', `part ${part}`)
+    if (act) node.addEventListener('click', () => { act(part); draw() })
+  }
+  $('#' + id).append(pages[id].title, picture, pages[id].price, pages[id].button)
+}
+
+function drawPage(id, files, saved = files) {
+  for (const part of parts) {
+    const node = pages[id][part]
+    node.textContent = files[part]
+    node.classList.toggle('new', files[part] !== saved[part])
+    if (id !== 'old') node.setAttribute('aria-label', `${id === 'mine' ? 'Change' : 'Sam changes'} the ${part}, now ${files[part]}`)
+  }
 }
 
 function draw() {
-  drawHistory()
+  drawTrain()
   const busy = Boolean(conflict)
   const ahead = branch && branch.tip.row && branch.tip !== branch.base
-  $('#mineTitle').textContent = busy ? 'Your branch, with a conflict' : branch ? 'Your branch' : 'Your copy of main'
+  $('#mySign').classList.toggle('none', !branch)
+  $('#mineTitle').textContent = branch ? 'Your branch' : 'Your copy'
   const files = busy ? conflict.files : branch ? branch.draft : main.files
-  show($('#mine'), lines(files).flatMap(([part, text]) => {
+  drawPage('mine', files, branch && !busy ? branch.tip.files : files)
+  $('#mineNote').textContent = busy ? 'Solve the conflict first.' : !branch ? 'Create a branch to change it.' : dirty() ? 'Not saved yet. Commit it.' : 'Click a part to change it.'
+  drawPage('shared', main.files)
+  $('#sharedNote').textContent = quiet ? 'Sam is taking a break.' : busy ? 'Sam waits for you.' : 'Click a part, and Sam changes it.'
+  $('#old').hidden = !old
+  if (old) drawPage('old', old.files)
+  $('#oldNote').textContent = old ? `After ${old.who === 'You' ? 'your' : 'Sam’s'} wagon “${load(old)}”.` : 'Click any wagon to see the page as it was then.'
+  $('#file').replaceChildren(...lines(files).flatMap(([part, text]) => {
     if (!busy || !conflict.left.includes(part)) return [[text, !busy && branch && part && branch.draft[part] !== branch.tip.files[part]]]
     return [['<<<<<<< HEAD', true], [line[part](branch.tip.files[part]), true], ['=======', true], [line[part](main.files[part]), true], ['>>>>>>> origin/main', true]]
-  }))
-  show($('#shared'), lines(main.files).map(([, text]) => [text]))
-  for (const button of $('#edits').children) button.disabled = !branch
-  for (const button of $('#sam').children) button.disabled = busy || quiet
-  $('#edits').hidden = busy
+  }).map(([text, on]) => el('span', on ? 'on' : '', text + '\n')))
+  for (const part of parts) {
+    pages.mine[part].disabled = !branch || busy
+    pages.shared[part].disabled = busy || quiet
+  }
   $('#choice').hidden = !busy
   if (busy) {
-    $('#keepMine').textContent = `Keep mine: ${branch.tip.files[conflict.left[0]]}`
-    $('#keepSam').textContent = `Take Sam’s: ${main.files[conflict.left[0]]}`
+    const part = conflict.left[0]
+    for (const [id, who, from] of [['keepMine', 'You', branch.tip], ['keepSam', 'Sam', main]]) {
+      put($('#' + id), wagon({ who }, from.files[part]))
+      $('#' + id).className = `wagon ${who === 'You' ? 'yours' : ''}`
+      $('#' + id).setAttribute('aria-label', `Keep ${who === 'You' ? 'yours' : 'Sam’s'}: ${from.files[part]}`)
+    }
   }
   const can = {
     branch: !branch, commit: !busy && dirty(), push: !busy && unpushed(),
@@ -205,9 +260,11 @@ function draw() {
 
 function reset() {
   commits = []
-  main = add({ row: 0, who: 'Sam', text: 'First version', parents: [], files: { ...START } })
+  main = add({ row: 0, who: 'Sam', text: 'First', parents: [], files: { ...START } })
   branch = null
   conflict = null
+  old = null
+  $('#train').replaceChildren()
   $('#typed').replaceChildren()
 }
 
@@ -216,19 +273,19 @@ function createBranch() {
   type('git switch main')
   type('git pull')
   type('git switch -c my-change')
-  say('You have your own branch now. Change something in your file. Nobody else will notice yet.')
+  say('You have your own track now. Click the title, the price or the button on your page.')
 }
 
 function edit(part) {
   branch.draft[part] = next(mine[part], branch.draft[part], main.files[part])
-  say(dirty() ? 'You changed your file, but Git hasn’t saved it yet. Commit it.' : 'Your file is back to the last version Git saved.')
+  say(dirty() ? 'You changed your page, but Git hasn’t saved it yet. Commit it.' : 'Your page is back to the last version Git saved.')
 }
 
 function commit() {
   const list = changed(branch.tip.files, branch.draft)
   branch.tip = add({ row: 1, who: 'You', text: list.length > 1 ? `${list.length} changes` : capital(list[0]), parents: [branch.tip], files: { ...branch.draft }, local: true })
   type(`git commit -am "Change the ${names(list)}"`)
-  say('Saved, but only on your computer. Push it to share it.')
+  say('A new wagon! The dashed line means it’s only on your computer. Push it to share it.')
 }
 
 function push() {
@@ -244,7 +301,7 @@ function merge() {
     type('git fetch')
     type('git merge origin/main')
     type('CONFLICT (content): Merge conflict in index.html', 'bad')
-    return say(`You and Sam both changed the ${names(conflicts)}. Git can’t choose for you. Which one should stay?`)
+    return say(`You and Sam both changed the ${names(conflicts)}. Git can’t choose for you, so click the wagon that stays.`)
   }
   const behind = main !== branch.base
   main = add({ row: 0, who: 'You', text: 'Merge', parents: [main, branch.tip], files })
@@ -256,7 +313,7 @@ function merge() {
 function choose(who) {
   const part = conflict.left.shift()
   conflict.files[part] = (who === 'me' ? branch.tip : main).files[part]
-  if (conflict.left.length) return say(`Now the ${conflict.left[0]}. Which one should stay?`)
+  if (conflict.left.length) return say(`Now the ${conflict.left[0]}. Click the wagon that stays.`)
   branch.tip = add({ row: 1, who: 'You', text: 'Solved', parents: [branch.tip, main], files: conflict.files, local: true })
   branch.base = main
   branch.draft = { ...conflict.files }
@@ -276,31 +333,23 @@ function undo() {
   type(main.parents.length > 1 ? 'git revert -m 1 HEAD' : 'git revert HEAD')
   type('git push')
   main = add({ row: 0, who: 'You', text: 'Undo', parents: [main], files: { ...main.parents[0].files }, undo: true })
-  say('The last change is undone with a new commit. The old one stays in the history.')
+  say('Undone, with a new wagon. The old one is still there, so you can look back at it.')
 }
 
-for (const part of parts) {
-  const yours = el('button', '', `Change the ${part}`)
-  yours.addEventListener('click', () => { edit(part); draw() })
-  $('#edits').append(yours)
-  const theirs = el('button', '', `Sam changes the ${part}`)
-  theirs.addEventListener('click', () => { samChanges(part); draw() })
-  $('#sam').append(theirs)
-}
 for (const [id, action] of Object.entries({ branch: createBranch, commit, push, merge, undo, keepMine: () => choose('me'), keepSam: () => choose('sam') })) {
   $('#' + id).addEventListener('click', () => { action(); draw() })
 }
 function fresh() {
   reset()
-  say('Everyone starts with the same version. Create a branch to begin.')
+  say('There’s one version, and everyone has it. Create a branch to begin.')
   draw()
 }
 $('#reset').addEventListener('click', fresh)
 
 challenge({
   title: 'a busy Friday',
-  text: 'You were about to share your new price. Meanwhile, Sam changed three things on main, and the last one is a typo. Get your price live, keep Sam’s good work, and get rid of the typo.',
-  first: 'Look at main first. What did Sam do?',
+  text: 'Your new price is ready, but Sam changed three things on main, and the last one is a typo. Get your price live, keep Sam’s title, and remove the typo.',
+  first: 'Look at main first. Do you see the typo?',
   hints: ['The typo is the newest change on main. You can undo exactly that one.', 'Then push your branch and merge it. You and Sam both changed the price, so Git will ask you which one stays.'],
   begin() {
     reset()

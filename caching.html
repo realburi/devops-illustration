@@ -104,7 +104,7 @@ let instant = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const drawings = {
   page: (price) => `<span class="tag">€${price}</span>`,
-  picture: (color) => `<svg class="shoe" viewBox="0 0 48 30" aria-hidden="true"><path d="M3 7c5 3 10 2 13-3l13 10c5 3 16 1 16 9H3z" fill="${COLORS[color]}"/><path d="m18 10 4-3m0 7 4-3m0 6 4-3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><rect x="2" y="22" width="44" height="5" rx="2.5" fill="#fff" stroke="#536072"/></svg>`,
+  picture: (color) => shoe(COLORS[color]),
   cart: (owner) => `<svg class="basket" viewBox="0 0 30 26" aria-hidden="true"><path d="M8 6h19l-3 10H10z" fill="${owner.color}"/><path d="M2 3h5l3 13h14l3-10H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="21.5" r="2.2" fill="currentColor"/><circle cx="22" cy="21.5" r="2.2" fill="currentColor"/></svg>`,
 }
 

@@ -28,6 +28,9 @@ const mouths = { happy: '<path d="M14 26q8 8 16 0"/>', wait: '<path d="M17 28h10
 /** Draws a visitor. The mood is one of the mouths above. */
 const face = (color, mood) => `<svg class="face" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="${color}"/><g fill="none" stroke="#182230" stroke-width="2.6" stroke-linecap="round"><path d="M15 17v2M29 17v2"/>${mouths[mood]}</g></svg>`
 
+/** The shoe that the shop sells. */
+const shoe = (color) => `<svg class="shoe" viewBox="0 0 48 30" aria-hidden="true"><path d="M3 7c5 3 10 2 13-3l13 10c5 3 16 1 16 9H3z" fill="${color}"/><path d="m18 10 4-3m0 7 4-3m0 6 4-3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><rect x="2" y="22" width="44" height="5" rx="2.5" fill="#fff" stroke="#536072"/></svg>`
+
 /** Moves a drawing through #scene. A stop is an element or { x, y } on the screen. */
 function travel(html, stops, { duration, delay = 0 }) {
   if (document.hidden) return

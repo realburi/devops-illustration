@@ -11,7 +11,7 @@ Small interactive simulations of how software gets from code to running servers.
 | [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Caching and CDNs](https://devops.bburi.dev/caching.html) | Choose what a CDN and browsers may keep, then change the price and see who gets the old one. Ends with a challenge |
-| [Git](https://devops.bburi.dev/git.html) | Branch, commit and merge while a colleague changes the same file. Ends with a challenge |
+| [Git](https://devops.bburi.dev/git.html) | Every commit is a wagon. Branch, merge and solve a conflict while a colleague changes the same page. Ends with a challenge |
 | [Testing](https://devops.bburi.dev/testing.html) | Put mistakes on a belt, and see which tests stop them. Ends with a challenge |
 | [Containers](https://devops.bburi.dev/containers.html) | Build an image, edit something, and see which layers are reused |
 | [Build an image](https://devops.bburi.dev/image.html) | Stack the lines of a Dockerfile, and see what every order costs you |

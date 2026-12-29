@@ -116,24 +116,11 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .version { font-family: var(--mono); font-size: 1.75rem; font-weight: 600; }
 .envs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
 
-/* Git: main is the upper line, your branch the lower one */
-.history { overflow-x: auto; }
-.history svg { display: block; }
-.history path { fill: none; stroke: var(--soft); stroke-width: 3; }
-.history circle { fill: var(--soft); stroke: var(--soft); stroke-width: 3; }
-.history path.yours { stroke: var(--branch); }
-.history circle.yours { fill: var(--branch); stroke: var(--branch); }
-.history circle.local { fill: var(--surface); stroke-dasharray: 5 4; }
-.history .newest { animation: appear .3s ease-out; }
-.history text { fill: var(--ink); font-size: .8125rem; font-weight: 500; text-anchor: middle; }
-.history .who { fill: var(--soft); font-weight: 400; }
-.history { --branch: light-dark(#7a3fb8, #b48be6); }
-/* The buttons and the message stay in view, because the file is further down. */
+/* The buttons and the message stay in view, because the page is further down. */
 .gitbar { position: sticky; top: 0; z-index: 1; margin-block: 1.25rem .75rem; padding-block: .75rem; background: var(--bg); }
 .gitbar .controls { gap: .5rem; margin: 0; }
 .gitbar p { min-height: 1.6em; margin-top: .6rem; }
 .console.typed { height: 11rem; }
-@keyframes appear { from { opacity: 0; } }
 
 /* Caching: a picture of the shop, the roads to three cities, and the people there */
 .scene { position: relative; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); margin-top: 2rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: light-dark(#e6f0ea, #17231f); overflow: hidden; }
@@ -218,6 +205,32 @@ input[type='checkbox'] { width: 18px; height: 18px; }
 .pickone button { padding: .2rem; font-size: .9375rem; line-height: 1.2; }
 .keeper .icon > svg { height: 2.3rem; }
 .yard + .keepers { margin-top: 1rem; }
+
+/* Git: a railway with main at the top and your branch below, and the shop page in three versions. Uses .scene from Caching. */
+.scene.tracks { --yours: light-dark(#7a3fb8, #8f5fd0); grid-template-columns: 6.6rem minmax(0, 1fr); margin-top: 0; padding: .6rem 0 .6rem 1rem; }
+.signs { display: grid; grid-template-rows: 100px 118px; align-items: end; justify-items: start; }
+.signs strong { padding: .2rem .55rem; border-radius: 4px; background: #46566c; color: #fff; font-size: .8125rem; font-weight: 600; line-height: 1.3; }
+.signs #mySign { background: var(--yours); } .signs .none { visibility: hidden; }
+.railway { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; } #train { position: relative; height: 232px; } #train svg { display: block; }
+.rail, .between, .ties { fill: none; } .railway .rail { stroke: var(--ink); stroke-width: 11; } .railway .between { stroke: light-dark(#e6f0ea, #17231f); stroke-width: 7; } .railway .ties { stroke: #a5835c; stroke-width: 17; stroke-dasharray: 4 10; }
+.wagon { display: block; width: 6rem; min-height: 0; padding: 0; border: 0; background: none; line-height: 1.2; }
+#train .wagon { position: absolute; transform: translate(-50%, -100%); animation: roll .5s ease-out; }
+.wagon .face { display: block; width: 1.7rem; margin: 0 auto -.35rem; }
+.wagon .load { position: relative; display: block; padding: .45rem .2rem; border: 2px solid #182230; border-radius: 5px; background: #46566c; color: #fff; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.wagon.yours .load { background: var(--yours, #7a3fb8); }
+.wagon.local .load { border: 2px dashed var(--yours); background: var(--surface); color: var(--ink); }
+.wheels { display: flex; justify-content: space-between; margin: -3px .7rem 0; } .wheels::before, .wheels::after { content: ''; width: .85rem; height: .85rem; border: 3px solid #182230; border-radius: 50%; background: #d3dae3; }
+.wagon[aria-pressed='true'] .load { outline: 3px solid var(--blue); outline-offset: 2px; } .wagon:hover .load { filter: brightness(1.12); }
+@keyframes roll { from { transform: translate(-130%, -100%); opacity: 0; } }
+.clash { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1.5rem; margin: .4rem 1rem .4rem 0; padding: .7rem 1rem; border: 2px solid var(--bad); border-radius: 8px; background: var(--surface); } .clash[hidden] { display: none; }
+.clash strong { font-weight: 600; } .clash .wagon { width: 9rem; }
+.versions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.versions .small { margin-top: .6rem; color: var(--soft); } .versions #undo { margin-top: .5rem; }
+.shoppage { display: grid; justify-items: center; gap: .5rem; padding: 1.4rem .6rem .8rem; border: 2px solid var(--ink); border-radius: 8px; background: linear-gradient(var(--line) .8rem, light-dark(#eef2f8, #243043) .8rem); } .shoppage[hidden] { display: none; }
+.shoppage .shoe { width: 5.5rem; }
+.part { min-height: 0; padding: .3rem .7rem; border: 2px dashed var(--blue); border-radius: 6px; background: none; line-height: 1.3; } .part:disabled, span.part { border-color: transparent; opacity: 1; }
+.part.title { font-size: 1.0625rem; font-weight: 600; } .part.price { background: #ffe08a; color: #182230; font-weight: 600; } .part.button { background: #2f9461; color: #fff; }
+.part.new { outline: 3px solid var(--run); outline-offset: 2px; }
 
 /* Testing: a belt with four kinds of tests, and the shop at the end. Uses .scene from Caching. */
 .critters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .6rem; margin-top: 2rem; }
@@ -512,6 +525,8 @@ summary { padding-block: .6rem; color: var(--blue); font-weight: 500; cursor: po
   .queue { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; gap: .3rem 1rem; padding: 0; } .people { flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); } .buyer .face { width: 2rem; }
   .depot { padding: 0 .5rem .5rem; } .roof { margin-inline: -.5rem; } .parcels i { width: 9px; height: 9px; }
   .road.down { grid-column: 1; height: 1rem; }
+  .scene.tracks { grid-template-columns: 3.6rem minmax(0, 1fr); padding-left: .5rem; } .signs strong { padding: .2rem .35rem; font-size: .75rem; } .clash { margin-right: .5rem; } .clash .wagon { width: 6.5rem; } .clash { gap: .6rem 1rem; }
+  .versions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } .versions .panel { padding: .7rem; } .versions .panel:last-child { grid-column: 1 / -1; } .part { padding: .3rem; font-size: .9375rem; } .shoppage .shoe { width: 4rem; }
   .critters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; } .critter { grid-template: auto auto / 2.6rem 1fr; justify-items: start; align-items: center; gap: 0 .5rem; text-align: left; } .critter .pic { grid-row: 1 / 3; } .critter .pic svg { width: 2.5rem; } .critter:last-child { grid-column: 1 / -1; }
   .scene.line { padding: .6rem; } .gates { grid-template-columns: minmax(0, 1fr); } .gate { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); } .gate .sign { order: 1; display: grid; grid-template-columns: 1fr 1fr; justify-items: start; align-items: center; margin: .25rem 0 .25rem .4rem; text-align: left; } .sign > :not(button):not(.state):not(.pic) { grid-column: 1 / -1; } .sign .pic { display: none; } .sign .state { margin: 0; }
   .spot { height: auto; min-height: 7.4rem; border: 0; background: light-dark(#c3ccd8, #37455a); } .spot::after { display: none; } .gate.run .spot::before { clip-path: none; } .sign .awning { width: calc(100% + 1rem); }
