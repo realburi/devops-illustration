@@ -31,10 +31,10 @@ const face = (color, mood) => `<svg class="face" viewBox="0 0 44 44" aria-hidden
 /** The shoe that the shop sells. */
 const shoe = (color) => `<svg class="shoe" viewBox="0 0 48 30" aria-hidden="true"><path d="M3 7c5 3 10 2 13-3l13 10c5 3 16 1 16 9H3z" fill="${color}"/><path d="m18 10 4-3m0 7 4-3m0 6 4-3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><rect x="2" y="22" width="44" height="5" rx="2.5" fill="#fff" stroke="#536072"/></svg>`
 
-/** Moves a drawing through #scene. A stop is an element or { x, y } on the screen. */
-function travel(html, stops, { duration, delay = 0 }) {
+/** Moves a drawing through the scene. A stop is an element or { x, y } on the screen. */
+function travel(html, stops, { duration, delay = 0, inside = $('#scene') }) {
   if (document.hidden) return
-  const scene = $('#scene').getBoundingClientRect()
+  const scene = inside.getBoundingClientRect()
   const frames = stops.map((stop) => {
     const r = stop instanceof Element ? stop.getBoundingClientRect() : { left: stop.x, top: stop.y, width: 0, height: 0 }
     return { transform: `translate(${r.left + r.width / 2 - scene.left}px, ${r.top + r.height / 2 - scene.top}px) translate(-50%, -50%)` }
@@ -42,7 +42,7 @@ function travel(html, stops, { duration, delay = 0 }) {
   if (frames.length === 3) frames[1].offset = 0.8 // The last part is always short.
   const node = el('div', 'flyer')
   node.innerHTML = html
-  $('#scene').append(node)
+  inside.append(node)
   const done = () => node.remove()
   node.animate(frames, { delay, duration, fill: 'both' }).finished.then(done, done)
 }

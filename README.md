@@ -8,7 +8,7 @@ Small interactive simulations of how software gets from code to running servers.
 
 | Page | What you can try |
 | --- | --- |
-| [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Move a site to a new server, and see who still gets the old one. Ends with a challenge |
+| [DNS and HTTPS](https://devops.bburi.dev/dns.html) | Follow the signs to a shop, move it, and see who still walks to the old one. Ends with a challenge |
 | [Load balancing](https://devops.bburi.dev/load-balancer.html) | Compare the wait for five methods, and take a server down. Ends with a challenge |
 | [Caching and CDNs](https://devops.bburi.dev/caching.html) | Choose what a CDN and browsers may keep, then change the price and see who gets the old one. Ends with a challenge |
 | [Git](https://devops.bburi.dev/git.html) | Every commit is a wagon. Branch, merge and solve a conflict while a colleague changes the same page. Ends with a challenge |

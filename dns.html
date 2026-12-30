@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DNS and HTTPS | DevOps, illustrated</title>
-<meta name="description" content="Turn a name into a server, and prove it’s the right one.">
+<meta name="description" content="Follow the signs to a shop, and check that it’s the real one.">
 <meta property="og:title" content="DNS and HTTPS | DevOps, illustrated">
-<meta property="og:description" content="Turn a name into a server, and prove it’s the right one.">
+<meta property="og:description" content="Follow the signs to a shop, and check that it’s the real one.">
 <link rel="canonical" href="https://devops.bburi.dev/dns.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DevOps, illustrated">
@@ -35,181 +35,370 @@
   </nav>
 </header>
 <main class="wrap">
-<h1>DNS and HTTPS</h1>
-  <p class="intro">DNS turns a name into the address of a server. HTTPS then checks that the server really belongs to that name. Here, a website is moving to a new server. Change the record, then visit the site.</p>
-  <div class="controls">
-    <label>The record points to
-      <select id="record">
-        <option value="old">Old server</option>
-        <option value="new">New server</option>
-        <option value="none">Nothing, no record</option>
-      </select></label>
-    <label>New server’s certificate
-      <select id="certificate">
-        <option value="valid">Valid</option>
-        <option value="name">For another name</option>
-        <option value="expired">Expired</option>
-      </select></label>
-    <label><input type="checkbox" id="oldOn" checked> Old server is on</label>
-  </div>
-  <section class="panel">
-    <div class="visit"><h2>Your visit</h2>
-      <div class="actions"><button class="main" id="visit">Visit www.example.com</button><button id="forget">Forget the saved answer</button></div></div>
-    <ol class="stages four" id="steps"></ol>
-    <p id="result" role="status" style="margin-top:1rem;min-height:3.2em"></p>
+  <h1>DNS and HTTPS</h1>
+  <p class="intro">You know a shop’s name, but not its address. Follow the signs to find it. Then move the shop, and see who still walks to the old one.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="scene hunt" id="scene">
+      <div class="porch">
+        <strong>Home</strong>
+        <div class="feet" id="home"></div>
+        <div class="memo"><span class="small">www.example.com</span><strong id="memo"></strong><span class="left" id="memoLeft"></span></div>
+        <button class="main" id="visit"></button>
+      </div>
+      <div class="posts" id="posts"></div>
+      <div class="shops" id="shops"></div>
+    </div>
+    <div class="scenebar"><p id="status" role="status"></p>
+      <div class="actions"><button id="forget">Throw away your note</button></div></div>
+    <div class="keepfor"><label>Everyone keeps a note for <input type="range" id="ttl" min="5" max="30" step="5" value="15"> <output id="ttlValue"></output></label>
+      <span id="summary"></span></div>
+    <details><summary>Show the real record</summary><pre class="code panel" id="real" tabindex="0"></pre></details>
   </section>
-  <h2 style="margin-top:2.5rem">Everyone else</h2>
-  <p class="soft">Other visitors keep coming back. They ask DNS again only when their saved answer expires.</p>
-  <div class="controls" style="margin-top:.75rem"><label>Keep answers for <input type="range" id="ttl" min="4" max="30" value="12"> <output id="ttlValue">12 s</output></label></div>
-  <p id="summary" style="margin-bottom:1rem"></p>
-  <div class="boxes" id="visitors"></div>
-  <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
+  <h2 class="second-title">Now pay for the shoes</h2>
+  <div class="scene letters" id="letters">
+    <div class="sender"><div id="payer"></div>
+      <button class="mail" id="postcard"></button><button class="mail" id="box"></button></div>
+    <div class="road"></div>
+    <button class="spy" id="spy"></button>
+    <div class="road"></div>
+    <div class="shop" id="till"><div class="awning" aria-hidden="true"></div><strong>The real shop</strong><span class="got" id="got"></span></div>
+  </div>
+  <p id="letterStatus" role="status"></p>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
-    <p>After you change the record, some visitors still go to the old server until their saved answer expires. That is why you keep the old server running for a while. The time to keep an answer is called the TTL, and it’s usually between a few minutes and a day.</p>
-    <p>“This name doesn’t exist” is saved too. If you visit a new address before its record exists, it can keep failing for you after everyone else can open it.</p>
-    <p>A certificate problem is different: DNS worked and the server answered, but it couldn’t prove that it belongs to the name. The browser stops before loading the page.</p></section>
+    <p>A new address reaches people one by one, when their old note runs out.</p>
+    <p>“This name doesn’t exist” is a note too, so a new name can keep failing for a while.</p>
+    <p>HTTPS hides what you send, and checks who opens the door.</p></section>
+  <details><summary>Words you’ll hear</summary>
+    <dl class="terms">
+      <div><dt>DNS</dt><dd>Domain Name System: the signs that turn a name into an address.</dd></div>
+      <div><dt>IP address</dt><dd>The number of a server, like 203.0.113.10.</dd></div>
+      <div><dt>Resolver</dt><dd>A helper, often from your internet provider, that follows the signs for you and keeps the notes.</dd></div>
+      <div><dt>A record</dt><dd>The line on the last sign, with the address for a name.</dd></div>
+      <div><dt>TTL</dt><dd>Time to live: how long a note may be used. Usually minutes to a day.</dd></div>
+      <div><dt>Certificate</dt><dd>The badge that proves a server belongs to a name. It has an end date.</dd></div>
+    </dl></details>
   <nav class="next" aria-label="Previous and next topic"><a href="index.html">← All topics</a><a href="load-balancer.html">Next: Load balancing →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
 <script>
 const servers = {
-  old: { name: 'the old server', ip: '203.0.113.10' },
-  new: { name: 'the new server', ip: '203.0.113.20' },
+  old: { name: 'Old shop', ip: '203.0.113.10', shoe: '#8a5a33' },
+  new: { name: 'New shop', ip: '203.0.113.20', shoe: '#2f7fb8' },
 }
-const steps = ['Look up the name', 'Connect', 'Check the certificate', 'Load the page'].map((name) => {
-  const step = { node: el('li', 'node'), label: el('span', 'state') }
-  step.node.append(el('strong', '', name), step.label)
-  $('#steps').append(step.node)
-  return step
-})
-const you = { saved: null }
-const visitors = Array.from({ length: 4 }, (_, i) => {
-  const visitor = { name: `Visitor ${i + 1}`, saved: null, node: el('div', 'node'), place: el('div', 'state'), time: el('div', 'small') }
-  visitor.node.append(el('strong', '', visitor.name), visitor.place, visitor.time)
-  $('#visitors').append(visitor.node)
-  return visitor
-})
+const badges = {
+  valid: { text: 'www.example.com', note: 'Valid', next: 'name' },
+  name: { text: 'test.example.com', note: 'Another name', next: 'expired' },
+  expired: { text: 'www.example.com', note: 'Expired', next: 'valid' },
+}
+const signs = [
+  { name: 'Root', planks: ['.org', '.com', '.nl'], right: '.com' },
+  { name: '.com', planks: ['sample.com', 'example.com'], right: 'example.com' },
+  { name: 'example.com', planks: ['mail', 'www'], right: 'www' },
+]
+const setting = { record: 'old', badge: 'valid', light: true }
+const you = { saved: null, at: -1, knows: false, mood: 'happy', trip: 0, busy: false }
+const colors = ['#e58ab8', '#6fb7e9', '#8fd07a', '#e8cf52']
+
 const ttl = () => Number($('#ttl').value)
+const say = (text) => { $('#status').textContent = text }
+const fresh = (visitor) => Boolean(visitor.saved && visitor.saved.until > Date.now())
+const save = (visitor) => { visitor.saved = { to: setting.record, until: Date.now() + ttl() * 1000, length: ttl() * 1000 } }
+const share = ({ saved }) => Math.max(0, (saved.until - Date.now()) / saved.length)
 
-/** Uses the saved answer while it is still good. Otherwise asks DNS and saves what it says, even "no such name". */
-function lookUp(visitor) {
-  const now = Date.now()
-  if (visitor.saved && visitor.saved.until > now) return { to: visitor.saved.to, reused: true }
-  visitor.saved = { to: $('#record').value, until: now + ttl() * 1000 }
-  return { to: visitor.saved.to, reused: false }
+const rosette = (color, mark) => `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="m12 26-4 19 12-6 12 6-4-19z" fill="${color}" opacity=".65"/><circle cx="20" cy="18" r="16" fill="${color}"/><path d="${mark}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+const goodBadge = rosette('#1a7a48', 'm13 18 5 5 9-10')
+const badBadge = rosette('#bd3227', 'm14 12 12 12m0-12-12 12')
+const card = '<svg viewBox="0 0 64 42" aria-hidden="true"><rect x="2" y="2" width="60" height="38" rx="3" fill="#fff8e6" stroke="#182230" stroke-width="2"/><path d="M36 8v26" stroke="#b9ab88" stroke-width="1.5"/><rect x="48" y="7" width="9" height="11" fill="#e58ab8"/><path d="M41 25h16M41 31h12" stroke="#b9ab88" stroke-width="2"/><text x="6" y="25" font-size="12" font-weight="600" fill="#182230">4242</text></svg>'
+const locked = '<svg viewBox="0 0 64 42" aria-hidden="true"><rect x="5" y="8" width="54" height="32" rx="4" fill="#6d7d93" stroke="#182230" stroke-width="2"/><path d="M5 18h54" stroke="#182230" stroke-width="2"/><path d="M27 21v-5a5 5 0 0 1 10 0v5" fill="none" stroke="#182230" stroke-width="3"/><rect x="23" y="20" width="18" height="14" rx="2" fill="#ffd34d" stroke="#182230" stroke-width="2"/></svg>'
+const stranger = '<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="36" r="20" fill="#b9a0ea"/><path d="M4 22h52M15 21l3-15h24l3 15z" fill="#51658a" stroke="#51658a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 32h14v3a7 7 0 0 1-14 0zM32 32h14v3a7 7 0 0 1-14 0zM27 33h6" fill="#182230" stroke="#182230" stroke-width="2"/><path d="M23 48q8 4 14-2" fill="none" stroke="#182230" stroke-width="2.6" stroke-linecap="round"/></svg>'
+
+// The signposts. The last one belongs to the shop, so you can change it.
+signs.forEach((sign, i) => {
+  sign.node = el('div', 'signpost')
+  sign.feet = el('div', 'feet')
+  sign.node.append(el('strong', '', sign.name))
+  sign.buttons = sign.planks.map((name) => {
+    const button = el('button', 'plank', name)
+    button.addEventListener('click', () => follow(i, name))
+    sign.node.append(button)
+    return button
+  })
+  sign.node.append(sign.feet)
+  $('#posts').append(sign.node)
+})
+const choices = el('div', 'pointer')
+choices.setAttribute('role', 'group')
+choices.setAttribute('aria-label', 'www points to')
+for (const [to, name] of [['old', 'Old'], ['new', 'New'], ['none', 'Nowhere']]) {
+  const button = el('button', '', name)
+  button.dataset.to = to
+  button.addEventListener('click', () => { setting.record = to; tick() })
+  choices.append(button)
 }
+signs[2].feet.before(el('span', 'small', 'Point www to'), choices)
 
-/** The step where a visit to this server fails, or null if it works. */
+for (const [id, server] of Object.entries(servers)) {
+  server.node = el('div', 'shop house')
+  server.node.innerHTML = `<div class="awning" aria-hidden="true"></div><strong>${server.name}</strong><span class="plate">${server.ip}</span><div class="front"><div class="window">${shoe(server.shoe)}</div></div>`
+  server.feet = el('div', 'feet')
+  server.button = el('button', id === 'old' ? 'lamp' : 'badge')
+  server.node.querySelector('.front').append(server.button)
+  server.node.append(server.feet)
+  $('#shops').append(server.node)
+}
+servers.old.button.addEventListener('click', () => { setting.light = !setting.light; tick() })
+servers.new.button.addEventListener('click', () => { setting.badge = badges[setting.badge].next; tick() })
+
+/** Someone who walks around. */
+function person(color, name) {
+  const node = el('div', 'walker')
+  const parts = { node, color, face: el('span'), label: el('span', 'note', name), time: el('span', 'left') }
+  node.append(parts.face, parts.time, parts.label)
+  return parts
+}
+Object.assign(you, person('#f2a65a', 'You'))
+const visitors = colors.map((color, i) => ({ name: `Visitor ${i + 1}`, ...person(color, '') }))
+
+/** Puts someone in another place, and lets them walk there. */
+function walk({ node }, place) {
+  if (node.parentNode === place) return
+  const from = node.getBoundingClientRect()
+  const moves = node.isConnected && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  place.append(node)
+  if (!moves) return
+  const to = node.getBoundingClientRect()
+  node.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 700, easing: 'ease-in-out' })
+}
+const placeOf = (to) => (to === 'none' ? $('#home') : servers[to].feet)
+
+/** Why this address doesn't work, or null if it does. */
 function problem(to) {
-  if (to === 'none') return { step: 0, short: 'Name not found', text: 'Server not found. DNS says this name doesn’t exist.' }
-  if (to === 'old') return $('#oldOn').checked ? null : { step: 1, short: 'No answer', text: 'Unable to connect. The name was found, but the old server is off.' }
-  const certificate = $('#certificate').value
-  if (certificate === 'name') return { step: 2, short: 'Wrong name', text: 'Security warning: the certificate is for another name. Firefox calls this SSL_ERROR_BAD_CERT_DOMAIN.' }
-  if (certificate === 'expired') return { step: 2, short: 'Expired', text: 'Security warning: the certificate has expired. Firefox calls this SEC_ERROR_EXPIRED_CERTIFICATE.' }
+  if (to === 'none') return { short: 'Not found', text: 'Your browser says: server not found. The sign has no address for www.' }
+  if (to === 'old') return setting.light ? null : { short: 'No answer', text: 'You found the old shop, but it’s closed. Your browser can’t connect.' }
+  if (setting.badge === 'name') return { short: 'Warning', text: 'Your browser stops at the door. The badge is for another name, so this could be anyone.' }
+  if (setting.badge === 'expired') return { short: 'Warning', text: 'Your browser stops at the door. The badge is too old.' }
   return null
 }
 
-function show(step, state, text) {
-  steps[step].node.className = 'node ' + state
-  steps[step].label.textContent = text
+const real = {
+  none: 'curl: (6) Could not resolve host: www.example.com',
+  old: 'curl: (7) Failed to connect to www.example.com port 443',
+  name: 'curl: (60) SSL: no alternative certificate subject name matches target host name \'www.example.com\'',
+  expired: 'curl: (60) SSL certificate problem: certificate has expired',
 }
 
-async function visit() {
-  const inputs = ['visit', 'forget', 'record', 'certificate', 'oldOn']
-  inputs.forEach((id) => { $('#' + id).disabled = true })
-  steps.forEach((_, i) => show(i, '', 'Waiting'))
-  $('#result').textContent = ''
-  const { to, reused } = lookUp(you)
-  const failure = problem(to)
-  const done = [
-    to === 'none' ? '' : `${servers[to].ip}${reused ? ', saved earlier' : ''}`,
-    'The server answered', 'It belongs to this name', 'Loaded',
-  ]
-  for (let i = 0; i < steps.length; i++) {
-    show(i, 'run', i === 0 ? (reused ? 'Using the saved answer…' : 'Asking DNS…') : 'Working…')
-    await sleep(reused && i === 0 ? 300 : 700)
-    if (failure && failure.step === i) {
-      show(i, 'bad', failure.short)
-      for (let j = i + 1; j < steps.length; j++) show(j, '', 'Not reached')
-      break
-    }
-    show(i, 'ok', done[i])
-  }
-  const stale = reused && to !== $('#record').value
-  $('#result').textContent = (failure ? failure.text : `The page came from ${servers[to].name}.`)
-    + (stale ? ' Your computer used a saved answer from before the record changed.' : '')
-  inputs.forEach((id) => { $('#' + id).disabled = false })
+function draw() {
+  signs.forEach((sign, i) => {
+    sign.node.classList.toggle('here', you.at === i)
+    sign.buttons.forEach((button) => { button.disabled = you.at !== i || you.busy })
+  })
+  const { record, light, badge } = setting
+  const www = signs[2].buttons[1]
+  www.textContent = `www: ${record === 'none' ? 'nothing' : servers[record].ip}`
+  for (const button of choices.children) button.setAttribute('aria-pressed', button.dataset.to === record)
+  servers.old.node.classList.toggle('closed', !light)
+  put(servers.old.button, `<span class="switch ${light ? 'up' : ''}"></span>${light ? 'Open' : 'Closed'}`)
+  servers.old.button.setAttribute('aria-label', light ? 'The old shop is open. Close it' : 'The old shop is closed. Open it')
+  const now = badges[badge]
+  put(servers.new.button, `${badge === 'valid' ? goodBadge : badBadge}<span><b>${now.text}</b>${now.note}</span>`)
+  servers.new.button.setAttribute('aria-label', `Badge for ${now.text}: ${now.note}. Change the badge`)
+
+  put(you.face, face(you.color, you.mood))
+  const good = fresh(you)
+  $('#memo').textContent = !you.saved ? '?' : !good ? 'Too old' : you.saved.to === 'none' ? 'Doesn’t exist' : servers[you.saved.to].ip
+  $('#memoLeft').style.width = good ? `${share(you) * 100}%` : '0'
+  $('#visit').textContent = you.at >= 0 || you.busy ? 'On your way…' : you.saved ? 'Visit again' : 'Find the shop'
+  $('#visit').disabled = you.at >= 0 || you.busy
+  $('#forget').disabled = !you.saved || you.at >= 0 || you.busy
+  $('#ttlValue').textContent = `${ttl()} s`
+  const wrong = record === 'none' ? 'none' : record === 'old' ? (light ? '' : 'old') : badge === 'valid' ? '' : badge
+  $('#real').textContent = `${record === 'none' ? '; no record for www' : `www.example.com.  ${ttl()}  IN  A  ${servers[record].ip}`}\n\n$ curl -I https://www.example.com\n${wrong ? real[wrong] : 'HTTP/2 200'}`
 }
 
+/** Everyone else comes back all the time. They read the sign only when their note is too old. */
 function tick() {
   let behind = 0
   let failing = 0
   for (const visitor of visitors) {
-    const { to } = lookUp(visitor)
+    if (!fresh(visitor)) {
+      if (visitor.saved && visitor.node.isConnected) travel('<span class="ask">?</span>', [visitor.node, signs[2].buttons[1]], { duration: 600 })
+      save(visitor)
+    }
+    const { to } = visitor.saved
     const failure = problem(to)
-    if (to !== $('#record').value) behind++
+    walk(visitor, placeOf(to))
+    if (to !== setting.record) behind++
     if (failure) failing++
-    visitor.node.className = 'node ' + (failure ? 'bad' : 'ok')
-    const where = to === 'none' ? 'No server' : to === 'old' ? 'Old server' : 'New server'
-    visitor.place.textContent = failure ? `${where}: ${failure.short.toLowerCase()}` : where
-    visitor.time.textContent = `Asks again in ${Math.ceil((visitor.saved.until - Date.now()) / 1000)} s`
+    put(visitor.face, face(visitor.color, failure ? 'shock' : 'happy'))
+    visitor.node.classList.toggle('bad', Boolean(failure))
+    visitor.label.textContent = failure ? failure.short : ''
+    visitor.time.style.width = `${share(visitor) * 100}%`
   }
-  $('#summary').textContent = (behind ? `${behind} of ${visitors.length} still use the previous answer.` : 'Everyone has the current answer.')
-    + (failing ? ` ${failing} can’t open the site.` : '')
+  $('#summary').textContent = (behind ? `${behind} of ${visitors.length} still have the old note.` : 'Everyone’s note is right.')
+    + (failing ? ` ${failing} can’t get in.` : '')
+  draw()
+}
+
+const hello = ['The root sign doesn’t know the shop. Which way do names ending in .com go?', 'This sign knows every name that ends in .com. Which one is yours?', 'The shop’s own sign. Click www to write down the address.']
+
+function stand(i) {
+  you.at = i
+  you.mood = 'wait'
+  walk(you, signs[i].feet)
+  say(hello[i])
+  draw()
+}
+
+function follow(i, name) {
+  if (name !== signs[i].right) return say(name === 'mail' ? 'That’s where the shop gets its email. You want www.' : `“${name}” is the wrong way to www.example.com.`)
+  if (i < 2) return stand(i + 1)
+  you.knows = true
+  save(you)
+  go(false)
+}
+
+/** Walks to the address on your note, and tries the door. */
+async function go(reused) {
+  const trip = ++you.trip
+  const { to } = you.saved
+  const outdated = reused && to !== setting.record
+  you.busy = true
+  you.at = -1
+  you.mood = 'wait'
+  say(to === 'none' ? 'There’s no address for www.' : reused ? 'You still have a note, so you skip the signs.' : `You wrote down ${servers[to].ip}. Off you go!`)
+  draw()
+  await sleep(reused ? 200 : 700)
+  if (trip !== you.trip) return
+  walk(you, placeOf(to))
+  await sleep(900)
+  if (trip !== you.trip) return
+  const failure = problem(to)
+  you.busy = false
+  you.mood = failure ? 'shock' : 'happy'
+  say((failure ? failure.text : `You’re in the ${to} shop, and its badge is right.`) + (outdated ? ' Your note is from before the sign changed.' : ''))
+  draw()
+}
+
+function visit() {
+  walk(you, $('#home'))
+  if (fresh(you)) return go(true)
+  // The way to the last sign is remembered much longer than the address.
+  stand(you.knows ? 2 : 0)
+  if (you.knows) say('Your note is too old, but you still know the last sign. Click www.')
+}
+
+function goHome() {
+  you.trip++
+  Object.assign(you, { saved: null, at: -1, knows: false, mood: 'happy', busy: false })
+  walk(you, $('#home'))
+}
+
+/** Everyone read the sign at a different moment, so their notes run out one by one. */
+function spread() {
+  const length = ttl() * 1000
+  visitors.forEach((v, i) => { v.saved = { to: setting.record, until: Date.now() + (length * (i + 1)) / visitors.length, length } })
 }
 
 $('#visit').addEventListener('click', visit)
 $('#forget').addEventListener('click', () => {
-  you.saved = null
-  steps.forEach((_, i) => show(i, '', 'Waiting'))
-  $('#result').textContent = 'Forgotten. Your next visit asks DNS again.'
+  goHome()
+  say('Gone. You have to follow the signs again.')
+  draw()
 })
-$('#ttl').addEventListener('input', () => { $('#ttlValue').textContent = `${ttl()} s` })
-for (const id of ['record', 'certificate', 'oldOn']) $('#' + id).addEventListener('change', tick)
+$('#ttl').addEventListener('input', draw)
 
-steps.forEach((_, i) => show(i, '', 'Waiting'))
-// Everyone asked at a different moment, so their answers expire one by one.
-visitors.forEach((visitor, i) => { visitor.saved = { to: 'old', until: Date.now() + (ttl() * 1000 * (i + 1)) / visitors.length } })
+// The second picture: a stranger on the road between you and the shop.
+let disguised = false
+let sending = false
+const tell = (text) => { $('#letterStatus').textContent = text }
+
+function drawLetters(mood = 'happy', seen = '', got = '') {
+  put($('#payer'), face('#f2a65a', mood))
+  put($('#spy'), `${disguised ? '<span class="awning"></span><b>www.example.com</b>' : ''}${stranger}<span class="small">${disguised ? 'Pretends to be the shop' : 'Reads along'}</span><span class="got">${seen}</span>`)
+  $('#spy').classList.toggle('shop', disguised)
+  put($('#got'), got)
+  for (const id of ['postcard', 'box', 'spy']) $('#' + id).disabled = sending
+}
+
+async function send(safe) {
+  const picture = safe ? locked : card
+  const move = (from, to) => { travel(`<span class="mailing">${picture}</span>`, [$(from), $(to)], { duration: 900, inside: $('#letters') }); return sleep(900) }
+  sending = true
+  tell('')
+  drawLetters('wait')
+  if (safe && disguised) {
+    tell('Your browser asks for the badge first…')
+    await sleep(1000)
+    sending = false
+    drawLetters('shock', badBadge)
+    return tell('No badge for www.example.com! Your browser warns you, and nothing was sent.')
+  }
+  await move('#payer', '#spy')
+  const seen = safe ? `${locked}<b>Can’t open it</b>` : `${card}<b>Got your number</b>`
+  if (!disguised) {
+    drawLetters('wait', seen)
+    await sleep(500)
+    await move('#spy', '#till')
+  }
+  sending = false
+  drawLetters('happy', seen, disguised ? '<b>Nothing arrived</b>' : `${card}<b>Paid</b>`)
+  tell(safe ? 'Only the real shop can open the box. The stranger just sees where it goes.'
+    : disguised ? 'You paid the wrong shop, and nothing warned you.' : 'The shop got your card number, and so did the stranger.')
+}
+put($('#postcard'), `${card}<span>Postcard<small>http</small></span>`)
+put($('#box'), `${locked}<span>Locked box<small>https</small></span>`)
+$('#postcard').addEventListener('click', () => send(false))
+$('#box').addEventListener('click', () => send(true))
+$('#spy').addEventListener('click', () => {
+  disguised = !disguised
+  drawLetters()
+  tell(disguised ? 'Now the stranger pretends to be the shop. Send something again.' : 'Now the stranger only reads along. Send something again.')
+})
+
+goHome()
+spread()
 tick()
+drawLetters()
+tell('Click the postcard or the box to send your card number. Click the stranger to try another trick.')
+say('Your note is empty. Click “Find the shop” to start at the first sign.')
 setInterval(tick, 250)
 
 let began = 0
 challenge({
   title: 'moving day',
-  text: 'Move everyone to the new server, then turn the old one off. Nobody may see an error. The new server was set up in a hurry, so look before you start.',
-  first: 'Check the settings at the top before you change the record.',
+  text: 'Move everyone to the new shop, then close the old one. Nobody may find a closed door or get a warning.',
+  first: 'Look at the new shop before you change the sign.',
   hints: [
-    'Would the new server pass every step of a visit today? Check its settings before you send anyone there.',
-    'Changing the record doesn’t reach everyone at once. Wait until nobody uses the old server before you turn it off.',
+    'Would you get into the new shop today? Click its badge until it’s right.',
+    'Changing the sign doesn’t reach everyone at once. Close the old shop when nobody stands there.',
   ],
   begin() {
-    $('#record').value = 'old'
-    $('#certificate').value = 'name'
-    $('#oldOn').checked = true
+    Object.assign(setting, { record: 'old', badge: 'name', light: true })
     $('#ttl').value = 20
-    $('#ttl').dispatchEvent(new Event('input'))
-    you.saved = null
+    goHome()
+    say('The new shop was set up in a hurry.')
     began = Date.now()
-    visitors.forEach((v, i) => { v.saved = { to: 'old', until: began + (ttl() * 1000 * (i + 1)) / visitors.length } })
+    spread()
     tick()
   },
   check() {
     const moved = visitors.filter((v) => v.saved.to === 'new').length
-    const off = !$('#oldOn').checked
+    const off = !setting.light
     const unlucky = visitors.find((v) => problem(v.saved.to))
     return {
       goals: [
-        [`Visitors on the new server: ${moved} of ${visitors.length}`, moved === visitors.length],
-        ['The old server is off', off],
-        ['Nobody saw an error', !unlucky],
+        [`Visitors at the new shop: ${moved} of ${visitors.length}`, moved === visitors.length],
+        ['The old shop is closed', off],
+        ['Nobody had a problem', !unlucky],
       ],
       lost: unlucky && {
-        none: `${unlucky.name} couldn’t find the site, because the record was gone.`,
-        old: `${unlucky.name} still had the old address saved, and nobody answered there.`,
-        new: `${unlucky.name} got a security warning, because the new server’s certificate wasn’t right.`,
+        none: `${unlucky.name} couldn’t find the shop, because the address was gone.`,
+        old: `${unlucky.name} still had the old address, and found a closed door.`,
+        new: `${unlucky.name} got a warning, because the new shop’s badge wasn’t right.`,
       }[unlucky.saved.to],
-      won: moved === visitors.length && off && `It took ${Math.round((Date.now() - began) / 1000)} seconds. Real teams lower the time to keep answers a day before a move, so everyone follows quickly.`,
+      won: moved === visitors.length && off && `It took ${Math.round((Date.now() - began) / 1000)} seconds. Real teams make notes run out faster a day before a move, so everyone follows quickly.`,
     }
   },
 })
