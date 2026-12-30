@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Load balancing | DevOps, illustrated</title>
-<meta name="description" content="Spread visitors over several servers, and skip the ones that are down.">
+<meta name="description" content="Run the checkouts of a busy shop, and send every customer to the right one.">
 <meta property="og:title" content="Load balancing | DevOps, illustrated">
-<meta property="og:description" content="Spread visitors over several servers, and skip the ones that are down.">
+<meta property="og:description" content="Run the checkouts of a busy shop, and send every customer to the right one.">
 <link rel="canonical" href="https://devops.bburi.dev/load-balancer.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DevOps, illustrated">
@@ -35,228 +35,408 @@
   </nav>
 </header>
 <main class="wrap">
-<h1>Load balancing</h1>
-  <p class="intro">A load balancer sits in front of your servers and picks one for each request. Here, server 1 is fast and server 3 is slow. Try each method, then take a server down.</p>
-  <div class="controls">
-    <label>Method
-      <select id="method">
-        <option value="roundRobin">Round robin</option>
-        <option value="leastConnections">Least connections</option>
-        <option value="leastTime">Least response time</option>
-        <option value="leastBandwidth">Least bandwidth</option>
-        <option value="ipHash">IP hash</option>
-      </select></label>
-    <label>Requests per second <input type="range" id="rate" min="1" max="10" value="4"> <output id="rateValue">4</output></label>
-    <button id="toggle">Pause</button>
-  </div>
-  <p id="about" class="soft" style="min-height:3.2em"></p>
-  <div class="lb"><div class="box">Load balancer</div><div class="lanes" id="lanes"></div></div>
-  <p class="soft small" style="margin-top:1rem">Each circle is a request, and its letter is the visitor who sent it. <span id="lost"></span></p>
-  <section class="panel challenge" id="challenge" aria-labelledby="challengeTitle"></section>
-  <h2 style="margin-top:2.5rem">Average wait per method</h2>
-  <p class="soft">Try each method for a few seconds to compare them. This starts over when you change the speed or the servers.</p>
-  <dl class="compare" id="compare"></dl>
+  <h1>Load balancing</h1>
+  <p class="intro">Every checkout is a server. The host at the door is the load balancer, and sends each customer to one of them. Click a checkout to change it.</p>
+  <section id="simulation" aria-label="Simulation">
+    <div class="ways" id="ways" role="group" aria-label="How the host chooses"></div>
+    <div class="scene market" id="scene">
+      <div class="host" id="host">
+        <div id="hostFace"></div>
+        <strong>The host</strong>
+        <label>Customers per second <output id="rateValue"></output><input type="range" id="rate" min="1" max="12" value="4"></label>
+        <label>Checks if checkouts work <output id="checkValue"></output><input type="range" id="check" min="0" max="10" value="3"></label>
+        <span class="left" id="nextCheck"></span>
+      </div>
+      <div class="aisles"><div id="aisles"></div><button class="another" id="add">+ Open another checkout</button></div>
+    </div>
+    <div class="scenebar"><p id="status" role="status"></p>
+      <div class="actions"><button id="pause">Pause</button><button id="reset">Start over</button></div></div>
+    <p class="tally" id="tally"></p>
+    <details><summary>Show the real settings</summary><pre class="code panel" id="real" tabindex="0"></pre></details>
+  </section>
+  <section id="challenge" aria-labelledby="challengeTitle"></section>
   <section class="lesson"><h2>What to notice</h2>
-    <p>With round robin, requests pile up on the slow server because it gets as many as the fast one. Least connections evens that out. With IP hash, the same letter always goes to the same server. When one goes down, the letters are divided again, so even some visitors of a healthy server move.</p>
-    <p>A load balancer finds broken servers with health checks: it asks each one every few seconds whether it’s fine. Until it notices, requests to a dead server are lost. With least connections that gets worse, because a dead server never looks busy.</p></section>
+    <p>Equal isn’t always fair. A slow server needs less work, not the same.</p>
+    <p>Until a health check notices a broken server, it keeps getting visitors.</p>
+    <p>A server that only gives errors is very quick, so it can look like the best one.</p></section>
+  <details><summary>Words you’ll hear</summary>
+    <dl class="terms">
+      <div><dt>Weight</dt><dd>How big a server’s share is. Weight 2 gets twice as much as weight 1.</dd></div>
+      <div><dt>Health check</dt><dd>A small question every few seconds: do you still work?</dd></div>
+      <div><dt>Draining</dt><dd>No new visitors, but everyone who’s there gets finished. Do this before you remove a server.</dd></div>
+      <div><dt>Timeout</dt><dd>How long a visitor waits before giving up. Here that’s 8 seconds.</dd></div>
+      <div><dt>Scaling out</dt><dd>Adding servers, instead of making one server bigger.</dd></div>
+      <div><dt>Sticky session</dt><dd>A visitor keeps the same server, for example because it remembers their login.</dd></div>
+    </dl></details>
   <nav class="next" aria-label="Previous and next topic"><a href="dns.html">← DNS and HTTPS</a><a href="caching.html">Next: Caching and CDNs →</a></nav>
 </main>
 <footer><div class="wrap">Everything here is simulated in your browser. <a href="https://github.com/realburi/devops-illustration">Source on GitHub</a></div></footer>
 <script src="site.js"></script>
 <script>
-const servers = [400, 900, 2000].map((speed, i) => ({ name: `Server ${i + 1}`, speed, up: true, trusted: true, active: [], served: 0, average: speed }))
-// Example visitors. The addresses are reserved for documentation.
-const visitors = 'ABCDEF'.split('').map((letter, i) => ({ letter, ip: `203.0.113.${10 + i * 7}` }))
-const about = {
-  roundRobin: 'Takes turns: 1, 2, 3, 1, 2, 3. Simple, and good when all servers are equally fast.',
-  leastConnections: 'Picks the server with the fewest unfinished requests. Good when some requests or servers are slower.',
-  leastTime: 'Prefers servers that have been answering quickly and aren’t busy.',
-  leastBandwidth: 'Picks the server sending the least data right now. Good for downloads and video.',
-  ipHash: 'Calculates the server from the visitor’s address, so each visitor keeps the same one. Useful when a server remembers who is logged in.',
+const PATIENCE = 8000 // How long a customer waits before giving up.
+const WALK = 600
+const MOST = 6 // Checkouts that fit in the shop.
+const customers = [['A', '#f2a65a'], ['B', '#e58ab8'], ['C', '#6fb7e9'], ['D', '#b9a0ea'], ['E', '#8fd07a'], ['F', '#e8cf52']]
+  // The addresses are reserved for documentation.
+  .map(([letter, color], i) => ({ letter, color, ip: `203.0.113.${10 + i * 7}` }))
+const ways = {
+  roundRobin: { name: 'Take turns', real: 'Round robin', config: '', say: 'One each, in turns. A checkout with more weight gets more turns.' },
+  leastConnections: { name: 'Shortest line', real: 'Least connections', config: 'least_conn;', say: 'The host counts the people at each checkout.' },
+  leastTime: { name: 'Quickest', real: 'Least response time', config: 'least_time last_byte; # NGINX Plus', say: 'The host remembers how quick each checkout was, and looks at the line too.' },
+  ipHash: { name: 'Always the same', real: 'IP hash', config: 'ip_hash;', say: 'Every customer keeps the same checkout. Watch the letters.' },
 }
-let turn = -1
-let lost = 0
-let timer = null
-const CHECK = 3000 // Time until a health check notices a change.
-const waits = {} // Method → total wait and number of answers.
-let recent = [] // Waits of the latest answers, for the challenge.
+const knobs = {
+  time: { name: 'Response time', min: 0.2, max: 5, step: 0.1, show: (v) => `${v.toFixed(1)} s` },
+  weight: { name: 'Weight', min: 1, max: 10, step: 1, show: (v) => `× ${v}` },
+  places: { name: 'Helps at once', min: 1, max: 4, step: 1, show: (v) => `${v}` },
+  errors: { name: 'Errors', min: 0, max: 100, step: 10, show: (v) => `${v}%` },
+}
+const states = { open: 'Open', closing: 'Closing', broken: 'Broken' }
 
+let servers = []
+let way = 'roundRobin'
+let now = 0 // Time in the shop, in milliseconds. It stands still when you pause.
+let arriving = 0
+let checked = 0
+let paused = false
+let strict = false // During the challenge you can't make the cashiers faster.
+let picked = null
+let served = 0
+let lost = { gone: 0, broken: 0, error: 0, door: 0 }
+let recent = [] // Waits of the latest customers, for the challenge.
+let round = 0
+let waits = {}
+
+const say = (text) => { $('#status').textContent = text }
+const rate = () => Number($('#rate').value)
+const interval = () => Number($('#check').value) * 1000
 const lowest = (list, score) => list.reduce((best, s) => (score(s) < score(best) ? s : best))
-const methods = {
-  roundRobin() {
-    do turn = (turn + 1) % servers.length; while (!servers[turn].trusted)
-    return servers[turn]
+const total = (list, value) => list.reduce((sum, item) => sum + value(item), 0)
+
+const choose = {
+  /** Spreads the turns, so weight 3 doesn't mean three in a row. */
+  roundRobin(open) {
+    for (const s of open) s.turn += s.weight
+    const best = lowest(open, (s) => -s.turn)
+    best.turn -= total(open, (s) => s.weight)
+    return best
   },
-  leastConnections: (up) => lowest(up, (s) => s.active.length),
-  leastTime: (up) => lowest(up, (s) => s.average * (s.active.length + 1)),
-  leastBandwidth: (up) => lowest(up, (s) => s.active.reduce((sum, r) => sum + r.size, 0)),
-  ipHash(up, visitor) {
+  leastConnections: (open) => lowest(open, (s) => (s.line.length + 1) / s.weight),
+  leastTime: (open) => lowest(open, (s) => (s.average * (s.line.length + 1)) / s.weight),
+  ipHash(open, { ip }) {
     let hash = 0
-    for (const char of visitor.ip) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-    return up[hash % up.length]
+    for (const char of ip) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+    let spot = hash % total(open, (s) => s.weight)
+    return open.find((s) => (spot -= s.weight) < 0)
   },
 }
 
-for (const server of servers) {
-  const lane = el('div', 'lane')
-  server.wire = el('div', 'wire')
-  server.box = el('div', 'node server')
-  const row = el('div', 'row')
-  server.button = el('button', '', 'Take down')
-  server.button.addEventListener('click', () => {
-    server.up = !server.up
-    if (!server.up) { lost += server.active.length; server.active = [] }
-    clearTimeout(server.check)
-    server.check = setTimeout(() => { server.trusted = server.up; resetWaits(); draw() }, CHECK)
-    resetWaits()
-    draw()
-  })
-  row.append(el('strong', '', server.name), server.button)
-  server.busy = el('div', 'busy')
-  server.stats = el('div', 'state')
-  server.box.append(row, server.busy, server.stats)
-  lane.append(server.wire, server.box)
-  $('#lanes').append(lane)
+/** Starts measuring again, because the results from before don't count anymore. */
+function measure() {
+  round++
+  waits = Object.fromEntries(Object.keys(ways).map((key) => [key, { total: 0, count: 0 }]))
 }
 
-function draw() {
-  for (const s of servers) {
-    s.box.className = 'node server ' + (s.up ? '' : 'bad')
-    s.button.textContent = s.up ? 'Take down' : 'Bring back'
-    s.button.setAttribute('aria-label', `${s.button.textContent}: ${s.name}`)
-    s.busy.replaceChildren(...s.active.map((r) => el('span', 'request', r.letter)))
-    s.stats.textContent = s.up
-      ? `${s.served} answered, about ${(s.average / 1000).toFixed(1)} s each`
-      : s.trusted ? 'Down, but not noticed yet' : 'Down, gets no requests'
-    if (s.up && !s.trusted) s.stats.textContent = 'Back, waiting for a health check'
+function lose(kind, count = 1) {
+  lost[kind] += count
+  recent = []
+}
+
+/** Shows a customer who leaves the checkout. */
+function leave(server, { who }, mood) {
+  if (!paused) travel(`<span class="leaving">${face(who.color, mood)}</span>`, [server.counter, server.till.querySelector('.cashier')], { duration: 450 })
+}
+
+function addServer(settings) {
+  let number = 1
+  while (servers.some((s) => s.number === number)) number++
+  const server = { number, time: 0.8, weight: 1, places: 2, errors: 0, ...settings, state: 'open', trusted: true, line: [], turn: 0, served: 0, inputs: {} }
+  server.average = server.time * 1000
+  server.name = `Checkout ${number}`
+  server.node = el('div', 'aisle')
+  server.waiting = el('div', 'waiting')
+  server.counter = el('div', 'counter')
+  server.till = el('button', 'till')
+  server.till.addEventListener('click', () => { picked = picked === server ? null : server; draw() })
+  server.tune = tuner(server)
+  server.node.append(server.waiting, server.counter, server.till, server.tune)
+  servers.push(server)
+  servers.sort((a, b) => a.number - b.number)
+  $('#aisles').insertBefore(server.node, servers[servers.indexOf(server) + 1]?.node || null)
+  measure()
+  return server
+}
+
+/** The controls for one checkout. */
+function tuner(server) {
+  const box = el('div', 'tune')
+  box.setAttribute('role', 'group')
+  box.setAttribute('aria-label', `Change ${server.name}`)
+  for (const [key, knob] of Object.entries(knobs)) {
+    const label = el('label', '', knob.name)
+    const input = el('input')
+    const value = el('output', '', knob.show(server[key]))
+    Object.assign(input, { type: 'range', min: knob.min, max: knob.max, step: knob.step, value: server[key] })
+    input.addEventListener('input', () => {
+      server[key] = Number(input.value)
+      value.textContent = knob.show(server[key])
+      measure()
+      draw()
+    })
+    label.append(value, input)
+    server.inputs[key] = input
+    box.append(label)
   }
-  $('#lost').textContent = lost ? `${lost} lost so far.` : ''
-  drawWaits()
+  const group = el('div', 'pointer')
+  for (const [key, name] of Object.entries(states)) {
+    const button = el('button', '', name)
+    button.dataset.state = key
+    button.addEventListener('click', () => setState(server, key))
+    group.append(button)
+  }
+  const remove = el('button', 'remove', 'Remove')
+  remove.addEventListener('click', () => removeServer(server))
+  const last = el('div', 'last')
+  last.append(group, remove)
+  box.append(last)
+  return box
 }
 
-function send() {
-  const trusted = servers.filter((s) => s.trusted)
-  if (!trusted.length) { lost++; return draw() }
-  const visitor = visitors[Math.floor(Math.random() * visitors.length)]
-  const method = $('#method').value
-  const server = methods[method](trusted, visitor)
-  const request = { letter: visitor.letter, size: 1 + Math.random() * 4 }
-  // Counted from the moment it is sent, so a burst does not all pick the same server.
-  server.active.push(request)
-  const dot = el('span', 'request', visitor.letter)
-  server.wire.append(dot)
-  setTimeout(() => dot.remove(), 500)
-  // A busy server gets a little slower with every extra request.
-  const time = server.speed * (0.7 + Math.random() * 0.6) * (1 + 0.05 * (server.active.length - 1))
-  const round = waits.round
-  const batch = recent // A new method starts a new list, so late answers don’t count for it.
-  setTimeout(() => {
-    if (server.up || !server.active.includes(request)) return
-    server.active = server.active.filter((r) => r !== request) // Nobody there to answer.
-    lost++
-    draw()
-  }, 500)
-  setTimeout(() => {
-    if (!server.active.includes(request)) return // Lost when the server went down.
-    server.active = server.active.filter((r) => r !== request)
-    server.served++
-    server.average = server.average * 0.8 + time * 0.2
-    batch.push(time)
-    if (round === waits.round) { waits[method].total += time; waits[method].count++ }
-    draw()
-  }, 500 + time)
+function setState(server, state) {
+  if (server.state === state) return
+  server.state = state
+  if (state === 'broken') {
+    lose('broken', server.line.filter((c) => c.at <= now).length)
+    server.line = server.line.filter((c) => c.at > now)
+    say(interval() ? `${server.name} broke. The host doesn’t know yet, and keeps sending people there.` : `${server.name} broke, and the host never checks. People keep going there.`)
+  } else if (state === 'closing') say(`${server.name} gets nobody new, and finishes the people who are there.`)
+  else say(server.trusted ? `${server.name} is open.` : interval() ? `${server.name} works again. The host sees it at the next check.` : `${server.name} works again, but the host never checks. Turn the checks on.`)
+  measure()
   draw()
 }
 
-function resetWaits() {
-  waits.round = (waits.round || 0) + 1 // Requests from before the change no longer count.
-  for (const option of $('#method').options) waits[option.value] = { total: 0, count: 0 }
+function removeServer(server) {
+  const left = server.line.length
+  if (left) lose('broken', left)
+  servers = servers.filter((s) => s !== server)
+  server.node.remove()
+  if (picked === server) picked = null
+  say(left ? `${server.name} is gone, and so ${left === 1 ? 'is 1 customer who was' : `are ${left} customers who were`} still there. Choose Closing first next time.` : `${server.name} is gone. Nobody noticed.`)
+  measure()
+  draw()
+  $('#add').focus()
 }
 
-function drawWaits() {
-  const average = (m) => (waits[m].count >= 10 ? waits[m].total / waits[m].count / 1000 : 0)
-  const all = [...$('#method').options].map((o) => o.value)
-  const longest = Math.max(...all.map(average), 0.1)
-  all.forEach((m, i) => {
-    const row = $('#compare').children[i]
-    row.querySelector('.bar').style.width = `${(average(m) / longest) * 100}%`
-    row.querySelector('.time').textContent = average(m) ? `${average(m).toFixed(1)} s` : waits[m].count ? 'Measuring…' : 'Not tried yet'
-  })
+function arrive() {
+  const who = customers[Math.floor(Math.random() * customers.length)]
+  const open = servers.filter((s) => s.trusted && s.state !== 'closing')
+  if (!open.length) return lose('door')
+  const server = choose[way](open, who)
+  server.line.push({ who, at: now + WALK, way, round, until: 0 })
+  travel(`<span class="leaving">${face(who.color, 'happy')}</span>`, [$('#hostFace'), server.waiting.firstElementChild || server.counter], { duration: WALK })
 }
 
-for (const option of $('#method').options) {
-  const row = el('div')
-  const track = el('dd', 'track')
-  track.append(el('span', 'bar'))
-  row.append(el('dt', '', option.text), track, el('dd', 'time'))
-  $('#compare').append(row)
+function check() {
+  checked = now
+  for (const server of servers) {
+    const works = server.state !== 'broken'
+    if (works === server.trusted) continue
+    server.trusted = works
+    server.turn = 0
+    say(works ? `The host sees that ${server.name} works again.` : `The host noticed: ${server.name} is broken. Nobody goes there now.`)
+    measure()
+  }
 }
 
-function start() {
-  clearInterval(timer)
-  timer = setInterval(send, 1000 / $('#rate').value)
-  $('#toggle').textContent = 'Pause'
-}
-
-$('#toggle').addEventListener('click', () => {
-  if (!timer) return start()
-  clearInterval(timer)
-  timer = null
-  $('#toggle').textContent = 'Continue'
-})
-$('#rate').addEventListener('input', () => {
-  $('#rateValue').textContent = $('#rate').value
-  resetWaits()
-  drawWaits()
-  if (timer) start()
-})
-$('#method').addEventListener('change', () => {
-  $('#about').textContent = about[$('#method').value]
-  recent = []
-})
-$('#about').textContent = about.roundRobin
-resetWaits()
-draw()
-start()
-
-const lock = (on) => { $('#rate').disabled = $('#toggle').disabled = on }
-challenge({
-  title: 'the slow server',
-  text: 'It’s a busy day, and you can’t replace server 3 before tomorrow. Bring the average wait below 0.8 seconds, without losing a single request.',
-  first: 'Choose another method at the top, and watch the average.',
-  hints: [
-    'Watch the circles inside each server. Which server should get fewer of them?',
-    'Counting unfinished requests helps, but it treats a fast and a slow server the same. Which method also looks at speed?',
-  ],
-  begin() {
-    for (const s of servers) {
-      clearTimeout(s.check)
-      Object.assign(s, { up: true, trusted: true, active: [], served: 0, average: s.speed })
+function serve(server) {
+  const here = server.line.filter((c) => c.at <= now)
+  const gone = new Set()
+  if (server.state === 'broken') {
+    for (const c of here) { gone.add(c); lose('broken'); leave(server, c, 'shock') }
+  } else {
+    for (const c of here) {
+      if (c.until && c.until <= now) {
+        gone.add(c)
+        const time = now - c.at
+        server.average = server.average * 0.8 + time * 0.2
+        leave(server, c, c.error ? 'shock' : 'happy')
+        if (c.error) { lose('error'); continue }
+        served++
+        server.served++
+        recent.push(time)
+        if (c.round === round) { waits[c.way].total += time; waits[c.way].count++ }
+      } else if (!c.until && now - c.at > PATIENCE) {
+        gone.add(c)
+        lose('gone')
+        leave(server, c, 'slow')
+      }
     }
-    lost = 0
-    turn = -1
-    $('#rate').value = 8
-    $('#rate').dispatchEvent(new Event('input'))
-    $('#method').value = 'roundRobin'
-    $('#method').dispatchEvent(new Event('change'))
-    lock(true)
+    let free = server.places - here.filter((c) => c.until && !gone.has(c)).length
+    for (const c of here) {
+      if (free <= 0) break
+      if (c.until || gone.has(c)) continue
+      c.error = Math.random() * 100 < server.errors
+      c.until = now + (c.error ? 100 : server.time * 1000 * (0.7 + Math.random() * 0.6))
+      free--
+    }
+  }
+  if (gone.size) server.line = server.line.filter((c) => !gone.has(c))
+}
+
+function step(passed) {
+  now += passed
+  if (interval() && now - checked >= interval()) check()
+  arriving += (passed * rate()) / 1000
+  while (arriving >= 1) { arriving--; arrive() }
+  servers.forEach(serve)
+}
+
+const person = (c) => `<span class="cust">${face(c.who.color, c.until || now - c.at < 2000 ? 'happy' : now - c.at < 5000 ? 'wait' : 'slow')}<b>${c.who.letter}</b></span>`
+const cashier = (mood) => `<svg class="cashier" viewBox="0 0 64 54" aria-hidden="true"><circle cx="24" cy="21" r="16" fill="#f0c9a0"/><path d="M8 18a16 16 0 0 1 32 0z" fill="#2257d6"/><path d="M36 18h10" stroke="#2257d6" stroke-width="4" stroke-linecap="round"/><g transform="translate(2 1)" fill="none" stroke="#182230" stroke-width="2.6" stroke-linecap="round">${mouths[mood]}<path d="M16 20v2M28 20v2"/></g><rect x="0" y="39" width="64" height="15" rx="3" fill="#a06c35"/><rect x="42" y="25" width="18" height="14" rx="2" fill="#536072"/><rect x="45" y="28" width="12" height="5" fill="#8ff0b8"/></svg>`
+
+function drawServer(server) {
+  const here = server.line.filter((c) => c.at <= now)
+  const queue = here.filter((c) => !c.until)
+  const paying = here.filter((c) => c.until)
+  const fits = innerWidth > 760 ? 9 : 5
+  put(server.waiting, (queue.length > fits ? `<span class="more">+${queue.length - fits}</span>` : '') + queue.slice(0, fits).reverse().map(person).join(''))
+  put(server.counter, Array.from({ length: Math.max(server.places, paying.length) }, (_, i) => (paying[i] ? person(paying[i]) : '<span class="spot2"></span>')).join(''))
+  const { state, trusted } = server
+  const text = state === 'broken' ? (trusted ? 'Broken, not noticed yet' : 'Broken, gets nobody')
+    : !trusted ? 'Works again, not noticed yet'
+      : state === 'closing' ? (server.line.length ? 'Finishing the last ones' : 'Closed')
+        : queue.length > 5 ? 'Too busy' : server.errors ? 'Makes mistakes' : 'Open'
+  const look = state === 'broken' ? 'bad' : state === 'closing' || !trusted || queue.length > 5 || server.errors ? 'run' : 'ok'
+  const share = total(servers, (s) => s.served) ? Math.round((server.served / total(servers, (s) => s.served)) * 100) : 0
+  put(server.till, `${cashier(state === 'broken' ? 'shock' : queue.length > 5 ? 'slow' : 'happy')}<span><b>${server.name}</b><span class="state">${text}</span><span class="small">${knobs.time.show(server.time)}, weight ${server.weight}, ${share}% of all</span></span>`)
+  server.till.className = `till ${look}`
+  server.till.setAttribute('aria-expanded', picked === server)
+  server.tune.hidden = picked !== server
+  for (const [key, input] of Object.entries(server.inputs)) input.disabled = strict && key !== 'weight'
+  for (const button of server.tune.querySelectorAll('[data-state]')) button.setAttribute('aria-pressed', button.dataset.state === state)
+  server.tune.querySelector('.remove').disabled = servers.length === 1
+}
+
+for (const [key, { name, real, say: text }] of Object.entries(ways)) {
+  const button = el('button', 'way')
+  button.append(el('strong', '', name), el('span', 'small', real), el('span', 'track'), el('span', 'small'))
+  button.querySelector('.track').append(el('span', 'bar'))
+  button.addEventListener('click', () => {
+    way = key
+    recent = []
+    say(text)
     draw()
-    start()
+  })
+  ways[key].button = button
+  $('#ways').append(button)
+}
+
+function drawWays() {
+  const average = (key) => (waits[key].count >= 10 ? waits[key].total / waits[key].count / 1000 : 0)
+  const longest = Math.max(...Object.keys(ways).map(average), 0.1)
+  for (const [key, { button }] of Object.entries(ways)) {
+    button.setAttribute('aria-pressed', way === key)
+    button.querySelector('.bar').style.width = `${(average(key) / longest) * 100}%`
+    const text = average(key) ? `${average(key).toFixed(1)} s on average` : waits[key].count || way === key ? 'Measuring…' : 'Not tried yet'
+    if (button.lastChild.textContent !== text) button.lastChild.textContent = text
+  }
+}
+
+function drawConfig() {
+  const lines = ['upstream shop {', '    zone shop 64k;']
+  if (ways[way].config) lines.push(`    ${ways[way].config}`)
+  for (const s of servers) lines.push(`    server 10.0.0.${s.number}:8080${s.weight > 1 ? ` weight=${s.weight}` : ''}${s.state === 'closing' ? ' drain; # NGINX Plus' : ';'}`)
+  lines.push('}', '', 'server {', '    listen 80;', '    location / {', '        proxy_pass http://shop;')
+  if (interval()) lines.push(`        health_check interval=${interval() / 1000}s; # NGINX Plus`)
+  lines.push('    }', '}')
+  const text = lines.join('\n')
+  if ($('#real').textContent !== text) $('#real').textContent = text
+}
+
+function draw() {
+  servers.forEach(drawServer)
+  drawWays()
+  drawConfig()
+  put($('#hostFace'), face('#f0c9a0', servers.some((s) => s.trusted && s.state !== 'closing') ? 'happy' : 'shock'))
+  $('#rateValue').textContent = rate()
+  $('#checkValue').textContent = interval() ? `every ${interval() / 1000} s` : 'never'
+  $('#nextCheck').style.width = interval() ? `${Math.min(1, (now - checked) / interval()) * 100}%` : '0'
+  const reasons = [[lost.gone, 'gave up'], [lost.broken, 'at a broken or removed checkout'], [lost.error, 'got an error'], [lost.door, 'turned away at the door']].filter(([n]) => n).map(([n, why]) => `${n} ${why}`)
+  $('#tally').textContent = `${served} helped. ${reasons.length ? `Lost: ${reasons.join(', ')}.` : 'Nobody lost.'}`
+  $('#tally').classList.toggle('some', reasons.length > 0)
+  const full = servers.length >= (strict ? 4 : MOST)
+  $('#add').disabled = full
+  $('#add').textContent = full ? 'The shop is full' : '+ Open another checkout'
+  $('#pause').textContent = paused ? 'Continue' : 'Pause'
+  for (const id of ['rate', 'pause', 'reset']) $('#' + id).disabled = strict
+}
+
+function fresh() {
+  servers.forEach((s) => s.node.remove())
+  servers = []
+  now = arriving = checked = served = 0
+  lost = { gone: 0, broken: 0, error: 0, door: 0 }
+  recent = []
+  way = 'roundRobin'
+  paused = false
+  picked = null
+  $('#check').value = 3
+  for (const time of [0.4, 0.9, 2]) addServer({ time })
+}
+
+$('#add').addEventListener('click', () => {
+  picked = addServer()
+  say(`${picked.name} is open. Change it as you like.`)
+  draw()
+})
+$('#pause').addEventListener('click', () => { paused = !paused; draw() })
+function restart() {
+  fresh()
+  $('#rate').value = 4
+  picked = servers[2]
+  say('Checkout 3 is slow, and still gets as many people as the others. What would you change?')
+  draw()
+}
+$('#reset').addEventListener('click', restart)
+$('#rate').addEventListener('input', () => { measure(); draw() })
+$('#check').addEventListener('input', () => { checked = now; draw() })
+
+restart()
+let last = performance.now()
+setInterval(() => {
+  const time = performance.now()
+  // A hidden tab is slowed down by the browser. Then the shop runs slower too.
+  if (!paused) step(Math.min(300, time - last))
+  last = time
+  draw()
+}, 100)
+
+challenge({
+  title: 'Saturday rush',
+  text: 'Six customers arrive every second. Bring the average wait below 1 second, and keep it there without losing anyone. The cashiers can’t work faster, and there’s room for one more checkout.',
+  first: 'Look where the line grows.',
+  hints: ['Checkout 3 gets as many people as checkout 1, but needs five times as long. Which way of choosing sees that?', 'Click a checkout to change its weight. A quick one can have a bigger share.'],
+  begin() {
+    strict = true
+    fresh()
+    $('#rate').value = 6
+    say('It’s Saturday, and everyone needs shoes.')
+    draw()
   },
-  finish: () => lock(false),
+  finish() {
+    strict = false
+    draw()
+  },
   check() {
-    // The first answers all come from the fast server, so a good average has to last.
-    const latest = recent.slice(-50)
-    const wait = latest.reduce((sum, t) => sum + t, 0) / latest.length / 1000
-    const good = recent.length >= 8 && wait < 0.8
-    const fast = good && recent.length >= 70
+    const latest = recent.slice(-40)
+    const wait = total(latest, (t) => t) / latest.length / 1000
+    const measured = recent.length >= 8
+    const good = measured && wait < 1
+    if (measured && !good) recent = latest // The good time starts again.
+    const done = good && recent.length >= 90
     return {
-      goals: [
-        [recent.length < 8 ? 'Average wait: measuring…' : `Average wait: ${wait.toFixed(2)} s, ${good ? 'keep it below 0.8 s' : 'must be below 0.8 s'}`, fast, good ? Math.min(1, recent.length / 70) : 0],
-        ['No request lost', !lost],
-      ],
-      lost: lost && 'You lost a request. Until a health check notices that a server is down, the load balancer keeps sending visitors there.',
-      won: fast && 'Least response time gives the slow server only a little work, so it still helps without holding everyone up.',
+      goals: [[measured ? `Average wait: ${wait.toFixed(2)} s, ${good ? 'keep it below 1 s' : 'must be below 1 s'}` : 'Average wait: measuring…', done, good ? Math.min(1, recent.length / 90) : 0]],
+      won: done && 'Everyone gets through quickly, because each checkout gets the work it can handle.',
     }
   },
 })
